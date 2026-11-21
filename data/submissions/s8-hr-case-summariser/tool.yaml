@@ -1,0 +1,6 @@
+name: hr-case-summariser
+type: skill
+owner: lena.h
+team: hr
+purpose: Summarises HR case notes into an anonymised brief for the line manager.
+data_class: internal

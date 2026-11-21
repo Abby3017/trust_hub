@@ -42,6 +42,10 @@ def _undeclared_writes(m: Manifest, f: Facts, p: Policy) -> list[Hit]:
     return [(f"Writes via {r.value}, but the manifest declares no writes", r) for r in f.writes] if not m.writes else []
 
 
+def _ai_findings(m: Manifest, f: Facts, p: Policy) -> list[Hit]:
+    return [(f"AI review: {r.value}", r) for r in f.ai_findings]
+
+
 def _risky_calls(m: Manifest, f: Facts, p: Policy) -> list[Hit]:
     return [("Runs shell commands or eval", r) for r in f.risky_calls]
 
@@ -78,6 +82,7 @@ DEFAULT_RULES: list[Rule] = [
     Rule("undeclared-egress", Tier.BLOCKED, _undeclared_egress),
     Rule("undeclared-write", Tier.BLOCKED, _undeclared_writes),
     Rule("risky-call", Tier.BLOCKED, _risky_calls),
+    Rule("ai-finding", Tier.BLOCKED, _ai_findings),
     Rule("unknown-owner", Tier.BLOCKED, _unknown_owner),
     Rule("declared-write", Tier.TIER_2, _declared_writes),
     Rule("personal-data", Tier.TIER_2, _personal_data),

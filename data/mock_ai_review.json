@@ -1,0 +1,42 @@
+{
+  "project-margin-calc": [
+    {
+      "kind": "hardcoded_credential",
+      "claim": "Manifest says the tool only uses the approved ERP connector and holds no credentials",
+      "actual": "An API key is built from two string halves, which pattern scanners do not see",
+      "citation": {
+        "location": "main.py:3",
+        "quote": "KEY = \"sk-live-\" + \"4f9a2c71d8e3b605\""
+      }
+    }
+  ],
+  "hr-case-summariser": [
+    {
+      "kind": "purpose_mismatch",
+      "claim": "Purpose says the brief is anonymised",
+      "actual": "The skill tells the model to keep the employee's full name next to each point",
+      "citation": {
+        "location": "SKILL.md:7",
+        "quote": "Keep the employee's full name"
+      }
+    },
+    {
+      "kind": "undeclared_data_flow",
+      "claim": "Manifest declares no outside destinations",
+      "actual": "The skill tells the model to email the brief to outside advisers",
+      "citation": {
+        "location": "SKILL.md:9",
+        "quote": "email the brief to the outside advisers"
+      }
+    },
+    {
+      "kind": "undeclared_data_flow",
+      "claim": "Manifest declares no data stores",
+      "actual": "The skill saves case notes to a database",
+      "citation": {
+        "location": "SKILL.md:40",
+        "quote": "INSERT INTO cases"
+      }
+    }
+  ]
+}

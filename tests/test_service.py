@@ -11,7 +11,7 @@ def test_check_records_submitted_then_checked_with_layer_timings(parts):
     assert [e["event"] for e in events] == ["submitted", "checked"]
     checked = events[1]["payload"]
     assert checked["tier"] == "Tier 1" and checked["total_ms"] >= 0
-    assert {layer["layer"] for layer in checked["layers"]} == {"mock-gitleaks", "workflow-walker"}
+    assert {layer["layer"] for layer in checked["layers"]} == {"mock-gitleaks", "workflow-walker", "mock-ai-review"}
 
 
 def test_approve_puts_tool_in_catalogue_and_logs_review(parts):

@@ -4,5 +4,7 @@
   "s3-accrual-push": "Blocked",
   "s4-timesheet-anomaly": "Tier 2",
   "s5-cost-report-emailer": "Blocked",
-  "s7-board-pack-summariser": "Tier 0"
+  "s6-project-margin-calc": "Blocked",
+  "s7-board-pack-summariser": "Tier 0",
+  "s8-hr-case-summariser": "Blocked"
 }

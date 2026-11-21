@@ -1,0 +1,9 @@
+name: project-margin-calc
+type: code
+language: python
+entrypoint: main.py
+owner: david.c
+team: project-controls
+purpose: Calculates project margin from ERP cost data. Read-only; uses the approved ERP connector.
+data_class: internal
+connectors: [oracle-erp-read]

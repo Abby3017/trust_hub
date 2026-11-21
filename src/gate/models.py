@@ -100,6 +100,7 @@ class Facts(BaseModel):
     egress: list[Ref] = Field(default_factory=list)
     secrets: list[Ref] = Field(default_factory=list)
     risky_calls: list[Ref] = Field(default_factory=list)
+    ai_findings: list[Ref] = Field(default_factory=list)  # verified AI review findings
 
     @classmethod
     def merge(cls, parts: list["Facts"]) -> "Facts":
@@ -108,6 +109,20 @@ class Facts(BaseModel):
             for name in cls.model_fields:
                 getattr(merged, name).extend(getattr(part, name))
         return merged
+
+
+class Citation(BaseModel):
+    location: str  # file:line
+    quote: str  # exact text found at that line
+
+
+class AiFinding(BaseModel):
+    """One difference between what the builder claims and what the tool does."""
+
+    kind: Literal["purpose_mismatch", "undeclared_data_flow", "hardcoded_credential", "instruction_risk"]
+    claim: str
+    actual: str
+    citation: Citation
 
 
 class LayerStat(BaseModel):

@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from gate.ai_review import AiReview, MockAiReviewer
 from gate.analyzers.code import MockCodeScanner
 from gate.analyzers.secrets import MockSecretScanner
 from gate.analyzers.skill import SkillScanner
@@ -14,10 +15,11 @@ from gate.service import GateService
 from gate.store import SubmissionStore
 
 
-def build_service(data_dir: Path, db_path: str) -> tuple[GateService, SubmissionStore, AuditLog]:
+def build_service(data_dir: Path, db_path: str, ai_review: bool = True) -> tuple[GateService, SubmissionStore, AuditLog]:
     """Composition root: the only place that knows which concrete parts are plugged in."""
     policy = load_policy(data_dir)
     conn = connect(db_path)
     store, audit = SubmissionStore(conn), AuditLog(conn)
     pipeline = AnalysisPipeline([MockSecretScanner(), MockCodeScanner(policy), WorkflowWalker(policy), SkillScanner(policy)])
-    return GateService(pipeline, DEFAULT_RULES, policy, load_packs(data_dir), store, audit), store, audit
+    ai = AiReview(MockAiReviewer.from_file(data_dir / "mock_ai_review.json")) if ai_review else None
+    return GateService(pipeline, DEFAULT_RULES, policy, load_packs(data_dir), store, audit, ai), store, audit

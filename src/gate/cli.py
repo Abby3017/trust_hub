@@ -18,6 +18,8 @@ def _print_check(result: CheckResult) -> None:
         print(f"Region {region.region.upper()}: {region.status.upper()}")
         for f in region.findings:
             print(f"  - [{f.rule}] {f.ref}: {f.message}")
+    if result.ai:
+        print(f"AI review: {result.ai.verified} verified finding(s), {result.ai.dropped} dropped (citation did not check out)")
     print("Layers: " + ", ".join(f"{s.layer} {s.duration_ms}ms" for s in result.layers))
     print(f"Submission id: {result.id}")
 
