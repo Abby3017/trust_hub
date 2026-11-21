@@ -1,0 +1,7 @@
+name: vendor-payment-ageing
+type: workflow
+owner: priya.n
+team: finance
+purpose: Reports how long vendor payments have been outstanding, grouped into ageing buckets.
+data_class: internal
+connectors: [oracle-erp-read]

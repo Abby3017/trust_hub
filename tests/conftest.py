@@ -24,3 +24,10 @@ def parts():
 def make_manifest(**over) -> Manifest:
     base = dict(name="t", type="skill", owner="priya.n", team="finance", purpose="p", data_class="public")
     return Manifest(**{**base, **over})
+
+
+@pytest.fixture
+def seeded(parts):
+    """(service, store, audit) with the 5-tool seed catalogue already approved."""
+    parts[0].seed(DATA / "catalogue_seed")
+    return parts

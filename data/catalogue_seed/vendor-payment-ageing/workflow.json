@@ -1,0 +1,11 @@
+{
+  "nodes": [
+    {"name": "Weekly", "type": "n8n-nodes-base.scheduleTrigger", "parameters": {}},
+    {"name": "Get payments", "type": "n8n-nodes-base.httpRequest", "parameters": {"method": "GET", "url": "https://erp.northwind.example/api/payments"}},
+    {"name": "Bucket by age", "type": "n8n-nodes-base.code", "parameters": {}}
+  ],
+  "connections": {
+    "Weekly": {"main": [[{"node": "Get payments", "type": "main", "index": 0}]]},
+    "Get payments": {"main": [[{"node": "Bucket by age", "type": "main", "index": 0}]]}
+  }
+}

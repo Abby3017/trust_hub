@@ -8,6 +8,10 @@ CREATE TABLE IF NOT EXISTS submissions (
     status TEXT NOT NULL,
     created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS artifacts (
+    submission_id TEXT PRIMARY KEY,
+    files TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     ts TEXT NOT NULL,

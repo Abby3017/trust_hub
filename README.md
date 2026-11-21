@@ -2,13 +2,20 @@
 
 Intake -> mock analysis -> mock AI review -> rules -> per-region law checks -> human review -> catalogue, with an audit log and JSON logs.
 Scanners are mocks behind one `Analyzer` interface (`src/gate/analyzers/base.py`); the AI review is a mock behind `Reviewer` (`src/gate/ai_review.py`, canned answers in `data/mock_ai_review.json`). Real ones plug in later.
-Country rules (EU GDPR, UK GDPR) are YAML packs in `data/policy-packs/`; each finding carries its article reference and link.
+Country rules (EU GDPR, UK GDPR) are YAML packs in `data/policy-packs/`; each finding names the provision that failed, what it requires, and the pack's sign-off status.
+Findings have a severity (Blocker, High, Medium, Low, Info); High and above block, and a reviewer can change them (logged).
+The duplicate check is advisory: see `src/gate/similarity.py`.
 Plan and scope: `docs/00-overview.md` and `docs/01-iteration-1-skeleton.md` (local only, git-ignored).
 
 ```bash
 uv run --python 3.12 pytest                                   # tests
 export PYTHONPATH=src
+python -m gate seed data/catalogue_seed                       # load the 5 seed tools into the catalogue
+python -m gate similar data/submissions/s1-finance-gl-cleaner # before pushing: is something like this already there?
 python -m gate check data/submissions/s3-accrual-push         # analyse a submission folder
+python -m gate show <id>                                      # what a reviewer sees: findings, law, similar tools
+python -m gate severity <id> F1 low --by me --reason "..."    # reviewer re-ranks a finding (Blocker/High/Medium/Low/Info)
+python -m gate packs --online                                 # list country rule packs; check each cited law page
 python -m gate review <id> approved --by security.lead        # or rejected; Blocked tools cannot be approved
 python -m gate catalogue                                      # approved tools
 python -m gate audit [--id <id>]                              # events: submitted, checked, reviewed

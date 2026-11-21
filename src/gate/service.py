@@ -9,11 +9,13 @@ from gate.ai_review import AiReview
 from gate.audit import AuditLog
 from gate.errors import ReviewError
 from gate.intake import load_submission
-from gate.models import Decision, Finding, LayerStat, Manifest, Severity
+from gate.models import Decision, Finding, LayerStat, Manifest, Severity, SimilarTool
+from gate.observability import emit
 from gate.pipeline import AnalysisPipeline
 from gate.policy import Policy
 from gate.regions import RegionPack, evaluate_regions
 from gate.rules import RuleSet
+from gate.similarity import SimilarityFinder
 from gate.store import SubmissionStore
 
 
@@ -37,14 +39,32 @@ def _number(findings: list[Finding]) -> list[Finding]:
 class GateService:
     """Submit -> analyse -> decide -> record; then a human ranks the findings and approves or rejects."""
 
-    def __init__(self, pipeline: AnalysisPipeline, rules: RuleSet, policy: Policy, packs: dict[str, RegionPack], store: SubmissionStore, audit: AuditLog, ai: AiReview | None = None) -> None:
+    def __init__(self, pipeline: AnalysisPipeline, rules: RuleSet, policy: Policy, packs: dict[str, RegionPack], store: SubmissionStore, audit: AuditLog, similarity: SimilarityFinder, ai: AiReview | None = None) -> None:
         self._pipeline = pipeline
         self._rules = rules
         self._policy = policy
         self._packs = packs
         self._store = store
         self._audit = audit
+        self._similarity = similarity
         self._ai = ai
+
+    def similar(self, folder: Path) -> tuple[Manifest, list[SimilarTool]]:
+        """Pre-push check: what is already in the catalogue? Records nothing; the builder decides what to do."""
+        sub = load_submission(folder)
+        found = self._similarity.find(sub, self._store.catalogue())
+        emit("similar_checked", tool=sub.manifest.name, matches=[{"id": s.id, "level": s.level, "score": s.score} for s in found])
+        return sub.manifest, found
+
+    def seed(self, folder: Path, reviewer: str = "seed") -> list[CheckResult]:
+        """Load a folder of tools into the catalogue, approving each one that is not blocked."""
+        results = []
+        for tool in sorted(p for p in folder.iterdir() if p.is_dir()):
+            result = self.check(tool)
+            if result.decision.block_reason is None:
+                self.review(result.id, "approved", reviewer, "seed catalogue")
+            results.append(result)
+        return results
 
     def check(self, folder: Path) -> CheckResult:
         start = time.perf_counter()
@@ -63,9 +83,10 @@ class GateService:
             layers.append(review.stat)
             ai = AiSummary(verified=len(review.findings), dropped=len(review.dropped))
         findings += evaluate_regions(m, self._packs)
-        decision = decision.model_copy(update={"findings": _number(findings), "regions": m.regions})
+        similar = self._similarity.find(sub, self._store.catalogue())
+        decision = decision.model_copy(update={"findings": _number(findings), "regions": m.regions, "similar": similar})
 
-        self._store.add(sid, m, decision)
+        self._store.add(sid, m, decision, sub.files)
         self._audit.record(
             sid,
             "checked",
@@ -74,6 +95,7 @@ class GateService:
                 "tier": decision.tier.label,
                 "findings": [{"id": f.id, "rule": f.rule, "severity": f.severity.label, "region": f.region} for f in decision.findings],
                 "regions": {r: decision.region_status(r) for r in decision.regions},
+                "similar": [{"id": t.id, "level": t.level, "score": t.score} for t in similar],
                 "ai": ai.model_dump() if ai else None,
                 "layers": [s.model_dump() for s in layers],
                 "total_ms": round((time.perf_counter() - start) * 1000, 2),

@@ -12,6 +12,7 @@ from gate.policy import load_policy
 from gate.regions import load_packs
 from gate.rules import DEFAULT_RULES
 from gate.service import GateService
+from gate.similarity import SimilarityFinder
 from gate.store import SubmissionStore
 
 
@@ -22,4 +23,4 @@ def build_service(data_dir: Path, db_path: str, ai_review: bool = True) -> tuple
     store, audit = SubmissionStore(conn), AuditLog(conn)
     pipeline = AnalysisPipeline([MockSecretScanner(), MockCodeScanner(policy), WorkflowWalker(policy), SkillScanner(policy)])
     ai = AiReview(MockAiReviewer.from_file(data_dir / "mock_ai_review.json")) if ai_review else None
-    return GateService(pipeline, DEFAULT_RULES, policy, load_packs(data_dir), store, audit, ai), store, audit
+    return GateService(pipeline, DEFAULT_RULES, policy, load_packs(data_dir), store, audit, SimilarityFinder(), ai), store, audit

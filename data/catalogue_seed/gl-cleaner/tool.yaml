@@ -1,0 +1,7 @@
+name: gl-cleaner
+type: workflow
+owner: maria.s
+team: analytics
+purpose: Cleans the monthly general ledger extract and flags rows with a missing cost centre. Read-only.
+data_class: internal
+connectors: [oracle-erp-read]

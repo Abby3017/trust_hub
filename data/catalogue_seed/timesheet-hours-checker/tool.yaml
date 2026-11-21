@@ -1,0 +1,10 @@
+name: timesheet-hours-checker
+type: code
+language: typescript
+entrypoint: main.ts
+owner: omar.k
+team: hr
+purpose: Flags timesheets where the hours are well above the contract hours held in the HR roster.
+data_class: confidential
+personal_data: true
+connectors: [hr-roster-read]

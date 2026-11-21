@@ -3,7 +3,7 @@ from pathlib import Path
 
 from gate.app import build_service
 from gate.errors import GateError
-from gate.models import Decision, Manifest, Severity
+from gate.models import Decision, Manifest, Severity, SimilarTool
 from gate.observability import configure
 from gate.regions import load_packs, verify_sources
 from gate.service import CheckResult
@@ -16,6 +16,13 @@ def _where(finding) -> str:
 def _line(f) -> str:
     changed = f"  [was {f.default_severity.label}]" if f.severity != f.default_severity else ""
     return f"  {f.id:<4}{f.severity.label.upper():<8}{f.message}{_where(f)}{changed}"
+
+
+def _print_similar(found: list[SimilarTool]) -> None:
+    print("Similar tools already in the catalogue (advisory; reuse one, or say how yours differs):")
+    for t in found:
+        parts = ", ".join(f"{name} {value}" for name, value in (("purpose", t.purpose), ("same systems", t.systems), ("implementation", t.implementation)) if value is not None)
+        print(f"  - {t.name}  ({t.team}, owner {t.owner}, id {t.id})  {t.level.upper().replace('-', ' ')} {t.score}  [{parts}]")
 
 
 def _print_decision(m: Manifest, d: Decision) -> None:
@@ -36,6 +43,8 @@ def _print_decision(m: Manifest, d: Decision) -> None:
                 print(f"        Fails {f.law.ref}: {f.law.provision}")
                 print(f"        It requires: {f.law.requirement}")
                 print(f"        {f.law.url}  (rule pack: {f.law.pack} {f.law.pack_version}, {f.law.pack_status})")
+    if d.similar:
+        _print_similar(d.similar)
 
 
 def _print_check(result: CheckResult) -> None:
@@ -54,6 +63,8 @@ def _parser() -> argparse.ArgumentParser:
     sub = p.add_subparsers(dest="command", required=True)
 
     sub.add_parser("check", help="analyse a submission folder").add_argument("folder", type=Path)
+    sub.add_parser("similar", help="before pushing: is something like this already in the catalogue?").add_argument("folder", type=Path)
+    sub.add_parser("seed", help="load a folder of tools into the catalogue").add_argument("folder", type=Path)
     sub.add_parser("show", help="show a checked submission").add_argument("id")
 
     sev = sub.add_parser("severity", help="change the severity of a finding (reviewer's call)")
@@ -82,6 +93,13 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "check":
             _print_check(service.check(args.folder))
+        elif args.command == "similar":
+            manifest, found = service.similar(args.folder)
+            print(f"{manifest.name} v{manifest.version}  [{manifest.type} / {manifest.team}]")
+            _print_similar(found) if found else print("Nothing similar in the catalogue.")
+        elif args.command == "seed":
+            for r in service.seed(args.folder):
+                print(f"{r.manifest.name}: {r.decision.tier.label}" + ("" if r.decision.block_reason is None else "  (not approved)"))
         elif args.command == "show":
             item = store.get(args.id)
             _print_decision(item.manifest, item.decision)

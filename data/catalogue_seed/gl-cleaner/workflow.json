@@ -1,0 +1,13 @@
+{
+  "nodes": [
+    {"name": "Every month", "type": "n8n-nodes-base.scheduleTrigger", "parameters": {}},
+    {"name": "Get GL extract", "type": "n8n-nodes-base.httpRequest", "parameters": {"method": "GET", "url": "https://erp.northwind.example/api/gl-extract"}},
+    {"name": "Normalise columns", "type": "n8n-nodes-base.set", "parameters": {}},
+    {"name": "Flag missing cost centre", "type": "n8n-nodes-base.code", "parameters": {}}
+  ],
+  "connections": {
+    "Every month": {"main": [[{"node": "Get GL extract", "type": "main", "index": 0}]]},
+    "Get GL extract": {"main": [[{"node": "Normalise columns", "type": "main", "index": 0}]]},
+    "Normalise columns": {"main": [[{"node": "Flag missing cost centre", "type": "main", "index": 0}]]}
+  }
+}

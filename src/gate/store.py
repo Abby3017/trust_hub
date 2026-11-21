@@ -1,3 +1,4 @@
+import json
 import sqlite3
 from typing import Literal
 
@@ -16,6 +17,7 @@ class StoredSubmission(BaseModel):
     decision: Decision
     status: Status
     created_at: str
+    files: dict[str, str]  # the tool itself, kept so later submissions can be compared with it
 
 
 class SubmissionStore:
@@ -24,8 +26,9 @@ class SubmissionStore:
     def __init__(self, conn: sqlite3.Connection) -> None:
         self._conn = conn
 
-    def add(self, sid: str, manifest: Manifest, decision: Decision) -> None:
+    def add(self, sid: str, manifest: Manifest, decision: Decision, files: dict[str, str]) -> None:
         with self._conn:
+            self._conn.execute("INSERT INTO artifacts (submission_id, files) VALUES (?, ?)", (sid, json.dumps(files)))
             self._conn.execute(
                 "INSERT INTO submissions (id, manifest, decision, status, created_at) VALUES (?, ?, ?, 'pending', ?)",
                 (sid, manifest.model_dump_json(), decision.model_dump_json(), now()),
@@ -49,9 +52,10 @@ class SubmissionStore:
         rows = self._conn.execute("SELECT * FROM submissions WHERE status = 'approved' ORDER BY created_at").fetchall()
         return [self._to_model(r) for r in rows]
 
-    @staticmethod
-    def _to_model(row: sqlite3.Row) -> StoredSubmission:
+    def _to_model(self, row: sqlite3.Row) -> StoredSubmission:
+        files = self._conn.execute("SELECT files FROM artifacts WHERE submission_id = ?", (row["id"],)).fetchone()
         return StoredSubmission(
+            files=json.loads(files["files"]) if files else {},
             id=row["id"],
             manifest=Manifest.model_validate_json(row["manifest"]),
             decision=Decision.model_validate_json(row["decision"]),

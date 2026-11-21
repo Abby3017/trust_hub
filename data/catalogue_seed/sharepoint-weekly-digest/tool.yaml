@@ -1,0 +1,9 @@
+name: sharepoint-weekly-digest
+type: code
+language: python
+entrypoint: main.py
+owner: ravi.p
+team: project-controls
+purpose: Lists the documents added to the project SharePoint site this week.
+data_class: internal
+connectors: [sharepoint-read]
