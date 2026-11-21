@@ -1,0 +1,39 @@
+# Mock rule pack for demo purposes. Legal/DPO must own and sign off the real one.
+region: uk
+name: UK GDPR and DPA 2018 (as amended by the Data (Use and Access) Act 2025)
+version: "2026-11-22"
+free_flow: [uk, eu]                  # EEA treated as adequate by the UK (confirm with Legal)
+accepted_mechanisms: [idta, uk_addendum, bcr, adequacy]
+special_categories: [health, biometric, genetic, union, religion, ethnicity, political, sexual_orientation]
+checks:
+  - id: UK-01
+    kind: transfer
+    title: Personal data leaves the UK without a transfer mechanism
+    ref: UK GDPR Art. 44-46 and 45A-45C
+    url: https://www.legislation.gov.uk/eur/2016/679/article/46
+    effect: block
+  - id: UK-02
+    kind: lawful_basis
+    title: No lawful basis declared for personal data
+    ref: UK GDPR Art. 6
+    url: https://www.legislation.gov.uk/eur/2016/679/article/6
+    effect: block
+  - id: UK-03
+    kind: special_category_dpia
+    title: Special-category data without a DPIA
+    ref: UK GDPR Art. 9 and 35
+    url: https://www.legislation.gov.uk/eur/2016/679/article/35
+    effect: block
+  - id: UK-04
+    kind: automated_decision
+    title: Automated decision about people with no human review
+    ref: UK GDPR Art. 22A-22D (from 5 Feb 2026)
+    url: https://www.legislation.gov.uk/eur/2016/679/article/22A
+    effect: review                   # safeguards required (Art. 22C)
+    params: {block_if_special_category: true}   # blocked only when special-category data is used
+  - id: UK-05
+    kind: retention
+    title: Retention period not declared
+    ref: UK GDPR Art. 5(1)(e)
+    url: https://www.legislation.gov.uk/eur/2016/679/article/5
+    effect: review

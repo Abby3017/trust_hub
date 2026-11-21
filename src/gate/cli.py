@@ -14,6 +14,10 @@ def _print_check(result: CheckResult) -> None:
     for r in result.decision.reasons:
         where = f"  ({r.evidence.layer} @ {r.evidence.location})" if r.evidence else ""
         print(f"  - {r.tier.label}: {r.message}{where}")
+    for region in result.decision.regions:
+        print(f"Region {region.region.upper()}: {region.status.upper()}")
+        for f in region.findings:
+            print(f"  - [{f.rule}] {f.ref}: {f.message}")
     print("Layers: " + ", ".join(f"{s.layer} {s.duration_ms}ms" for s in result.layers))
     print(f"Submission id: {result.id}")
 
@@ -51,7 +55,8 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "catalogue":
             for item in store.catalogue():
                 m = item.manifest
-                print(f"{item.id}  {m.name} v{m.version}  {m.type}  {m.team}  {item.decision.tier.label}  owner={m.owner}")
+                regions = "  ".join(f"{r.region}:{r.status}" for r in item.decision.regions)
+                print(f"{item.id}  {m.name} v{m.version}  {m.type}  {m.team}  {item.decision.tier.label}  owner={m.owner}  {regions}".rstrip())
         else:
             for e in audit.events(args.id):
                 print(f"{e['ts']}  {e['submission_id']}  {e['event']}  {e['payload']}")

@@ -1,10 +1,6 @@
-from gate.models import Facts, Manifest, Ref, Tier
+from conftest import make_manifest as manifest
+from gate.models import Facts, Ref, Tier
 from gate.rules import DEFAULT_RULES, evaluate
-
-
-def manifest(**over) -> Manifest:
-    base = dict(name="t", type="skill", owner="priya.n", team="finance", purpose="p", data_class="public")
-    return Manifest(**{**base, **over})
 
 
 def decide(policy, m, facts=None):

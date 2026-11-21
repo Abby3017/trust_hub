@@ -17,6 +17,20 @@ class Tier(IntEnum):
 
 class Llm(BaseModel):
     used: bool = False
+    endpoint_region: str | None = None  # where the model runs, e.g. "eu", "us"
+
+
+class Privacy(BaseModel):
+    """What the builder declares about personal data; the region rule packs check it."""
+
+    data_location: str | None = None  # where data is processed or stored
+    categories: list[str] = Field(default_factory=list)  # e.g. name, health
+    lawful_basis: str | None = None
+    transfer_mechanism: str | None = None  # scc, bcr, idta, uk_addendum, adequacy
+    automated_decision: bool = False  # decides things about people
+    human_review: bool = False  # a person reviews before it takes effect
+    dpia_ref: str | None = None
+    retention_days: int | None = None
 
 
 class Manifest(BaseModel):
@@ -38,6 +52,8 @@ class Manifest(BaseModel):
     writes: list[str] = Field(default_factory=list)
     egress: list[str] = Field(default_factory=list)
     llm: Llm = Field(default_factory=Llm)
+    regions: list[str] = Field(default_factory=list)  # where it will be used, e.g. eu, uk
+    privacy: Privacy = Field(default_factory=Privacy)
 
     @model_validator(mode="after")
     def _code_needs_language_and_entrypoint(self) -> "Manifest":
@@ -107,6 +123,33 @@ class Reason(BaseModel):
     evidence: Ref | None = None
 
 
+class RegionFinding(BaseModel):
+    """One country-law check that fired. Carries the legal reference for the dashboard."""
+
+    rule: str  # e.g. EU-01
+    title: str
+    ref: str  # e.g. "GDPR Art. 44-46"
+    url: str
+    effect: Literal["block", "review"]
+    message: str
+
+
+class RegionResult(BaseModel):
+    region: str
+    status: Literal["ok", "review", "blocked"]
+    findings: list[RegionFinding] = Field(default_factory=list)
+
+
 class Decision(BaseModel):
     tier: Tier
     reasons: list[Reason]
+    regions: list[RegionResult] = Field(default_factory=list)
+
+    @property
+    def block_reason(self) -> str | None:
+        """Why this tool cannot be approved, or None if it can."""
+        if self.tier is Tier.BLOCKED:
+            return "Blocked: the builder must fix it and resubmit"
+        if self.regions and all(r.status == "blocked" for r in self.regions):
+            return "Blocked in every region it is meant for: the builder must fix it and resubmit"
+        return None

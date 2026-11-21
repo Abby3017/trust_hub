@@ -1,0 +1,38 @@
+# Mock rule pack for demo purposes. Legal/DPO must own and sign off the real one.
+region: eu
+name: EU GDPR
+version: "2026-11-22"
+free_flow: [eu, uk]                  # EU adequacy decision for the UK, valid to 27 Dec 2031
+accepted_mechanisms: [scc, bcr, adequacy]
+special_categories: [health, biometric, genetic, union, religion, ethnicity, political, sexual_orientation]
+checks:
+  - id: EU-01
+    kind: transfer
+    title: Personal data leaves the EU without a transfer mechanism
+    ref: GDPR Art. 44-46
+    url: https://gdpr-info.eu/art-44-gdpr/
+    effect: block
+  - id: EU-02
+    kind: lawful_basis
+    title: No lawful basis declared for personal data
+    ref: GDPR Art. 6
+    url: https://gdpr-info.eu/art-6-gdpr/
+    effect: block
+  - id: EU-03
+    kind: special_category_dpia
+    title: Special-category data without a DPIA
+    ref: GDPR Art. 9 and 35(3)(b)
+    url: https://gdpr-info.eu/art-35-gdpr/
+    effect: block
+  - id: EU-04
+    kind: automated_decision
+    title: Automated decision about people with no human review
+    ref: GDPR Art. 22
+    url: https://gdpr-info.eu/art-22-gdpr/
+    effect: block
+  - id: EU-05
+    kind: retention
+    title: Retention period not declared
+    ref: GDPR Art. 5(1)(e)
+    url: https://gdpr-info.eu/art-5-gdpr/
+    effect: review

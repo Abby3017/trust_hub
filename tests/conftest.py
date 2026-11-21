@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 
 from gate.app import build_service
+from gate.models import Manifest
 from gate.policy import load_policy
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -18,3 +19,8 @@ def policy():
 @pytest.fixture
 def parts():
     return build_service(DATA, ":memory:")  # (service, store, audit)
+
+
+def make_manifest(**over) -> Manifest:
+    base = dict(name="t", type="skill", owner="priya.n", team="finance", purpose="p", data_class="public")
+    return Manifest(**{**base, **over})

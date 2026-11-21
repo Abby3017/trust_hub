@@ -8,6 +8,7 @@ from gate.audit import AuditLog
 from gate.db import connect
 from gate.pipeline import AnalysisPipeline
 from gate.policy import load_policy
+from gate.regions import load_packs
 from gate.rules import DEFAULT_RULES
 from gate.service import GateService
 from gate.store import SubmissionStore
@@ -19,4 +20,4 @@ def build_service(data_dir: Path, db_path: str) -> tuple[GateService, Submission
     conn = connect(db_path)
     store, audit = SubmissionStore(conn), AuditLog(conn)
     pipeline = AnalysisPipeline([MockSecretScanner(), MockCodeScanner(policy), WorkflowWalker(policy), SkillScanner(policy)])
-    return GateService(pipeline, DEFAULT_RULES, policy, store, audit), store, audit
+    return GateService(pipeline, DEFAULT_RULES, policy, load_packs(data_dir), store, audit), store, audit

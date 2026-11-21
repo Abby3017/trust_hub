@@ -8,3 +8,13 @@ purpose: Flags unusual timesheet hours using the HR roster. Read-only.
 data_class: confidential
 personal_data: true
 connectors: [hr-roster-read]
+llm: {used: true, endpoint_region: us}
+regions: [eu, uk]
+privacy:
+  data_location: us
+  categories: [name, employee_id, hours_worked]
+  lawful_basis: legitimate_interests
+  transfer_mechanism: idta          # a UK transfer tool; not accepted under the EU pack
+  automated_decision: true          # emails managers a list of "anomalous" staff
+  human_review: false
+  retention_days: 90
