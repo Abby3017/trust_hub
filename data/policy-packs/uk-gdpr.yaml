@@ -1,39 +1,58 @@
-# Mock rule pack for demo purposes. Legal/DPO must own and sign off the real one.
+# Mock rule pack for the demo. Status stays "draft" until the DPO/Legal reviews every check
+# and fills in reviewed_by / reviewed_on. Findings show this status.
 region: uk
 name: UK GDPR and DPA 2018 (as amended by the Data (Use and Access) Act 2025)
 version: "2026-11-22"
+status: draft
+reviewed_by: null
+reviewed_on: null
 free_flow: [uk, eu]                  # EEA treated as adequate by the UK (confirm with Legal)
 accepted_mechanisms: [idta, uk_addendum, bcr, adequacy]
 special_categories: [health, biometric, genetic, union, religion, ethnicity, political, sexual_orientation]
 checks:
   - id: UK-01
     kind: transfer
+    severity: high
     title: Personal data leaves the UK without a transfer mechanism
     ref: UK GDPR Art. 44-46 and 45A-45C
+    provision: "Chapter V: transfers (Art. 45A-45C data protection test; Art. 46 appropriate safeguards, such as the IDTA or UK Addendum)"
+    requirement: Personal data may only leave the UK to a country that passes the data protection test, or with appropriate safeguards such as the IDTA or the UK Addendum. Since 5 Feb 2026 the exporter must also be satisfied that the test is met.
     url: https://www.legislation.gov.uk/eur/2016/679/article/46
-    effect: block
+    marker: appropriate safeguards
   - id: UK-02
     kind: lawful_basis
+    severity: high
     title: No lawful basis declared for personal data
-    ref: UK GDPR Art. 6
+    ref: UK GDPR Art. 6(1)
+    provision: "Art. 6: lawfulness of processing"
+    requirement: Processing personal data is lawful only if at least one of the legal bases applies, for example consent, contract, legitimate interests or a recognised legitimate interest.
     url: https://www.legislation.gov.uk/eur/2016/679/article/6
-    effect: block
+    marker: Lawfulness of processing
   - id: UK-03
     kind: special_category_dpia
+    severity: high
     title: Special-category data without a DPIA
-    ref: UK GDPR Art. 9 and 35
+    ref: UK GDPR Art. 35 and Art. 9
+    provision: "Art. 35: data protection impact assessment (high-risk processing, including special-category data)"
+    requirement: A data protection impact assessment is needed before processing that is likely to be high risk, which includes large-scale use of special-category data. Art. 9 also needs a specific condition to process it at all.
     url: https://www.legislation.gov.uk/eur/2016/679/article/35
-    effect: block
+    marker: impact assessment
   - id: UK-04
     kind: automated_decision
+    severity: medium                 # safeguards needed, not a ban
     title: Automated decision about people with no human review
-    ref: UK GDPR Art. 22A-22D (from 5 Feb 2026)
+    ref: UK GDPR Art. 22A-22D (in force 5 Feb 2026)
+    provision: "Art. 22A-22D: automated decision-making (22B restricts decisions that use special-category data; 22C sets the safeguards)"
+    requirement: Significant decisions based solely on automated processing are allowed if safeguards are in place (tell people, let them comment and contest, give human intervention on request). Decisions that use special-category data are restricted.
     url: https://www.legislation.gov.uk/eur/2016/679/article/22A
-    effect: review                   # safeguards required (Art. 22C)
-    params: {block_if_special_category: true}   # blocked only when special-category data is used
+    marker: 22A
+    params: {special_category_severity: high}
   - id: UK-05
     kind: retention
+    severity: medium
     title: Retention period not declared
     ref: UK GDPR Art. 5(1)(e)
+    provision: "Art. 5(1)(e): storage limitation principle"
+    requirement: Personal data must be kept in identifiable form no longer than necessary for the purposes it was processed for.
     url: https://www.legislation.gov.uk/eur/2016/679/article/5
-    effect: review
+    marker: storage limitation

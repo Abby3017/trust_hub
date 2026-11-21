@@ -37,6 +37,10 @@ class SubmissionStore:
             raise ReviewError(f"unknown submission id: {sid}")
         return self._to_model(row)
 
+    def update_decision(self, sid: str, decision: Decision) -> None:
+        with self._conn:
+            self._conn.execute("UPDATE submissions SET decision = ? WHERE id = ?", (decision.model_dump_json(), sid))
+
     def set_status(self, sid: str, status: Status) -> None:
         with self._conn:
             self._conn.execute("UPDATE submissions SET status = ? WHERE id = ?", (status, sid))

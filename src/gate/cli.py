@@ -3,21 +3,43 @@ from pathlib import Path
 
 from gate.app import build_service
 from gate.errors import GateError
+from gate.models import Decision, Manifest, Severity
 from gate.observability import configure
+from gate.regions import load_packs, verify_sources
 from gate.service import CheckResult
 
 
-def _print_check(result: CheckResult) -> None:
-    m = result.manifest
+def _where(finding) -> str:
+    return f"  ({finding.evidence.layer} @ {finding.evidence.location})" if finding.evidence else ""
+
+
+def _line(f) -> str:
+    changed = f"  [was {f.default_severity.label}]" if f.severity != f.default_severity else ""
+    return f"  {f.id:<4}{f.severity.label.upper():<8}{f.message}{_where(f)}{changed}"
+
+
+def _print_decision(m: Manifest, d: Decision) -> None:
     print(f"{m.name} v{m.version}  [{m.type} / {m.team}]")
-    print(f"Decision: {result.decision.tier.label}")
-    for r in result.decision.reasons:
-        where = f"  ({r.evidence.layer} @ {r.evidence.location})" if r.evidence else ""
-        print(f"  - {r.tier.label}: {r.message}{where}")
-    for region in result.decision.regions:
-        print(f"Region {region.region.upper()}: {region.status.upper()}")
-        for f in region.findings:
-            print(f"  - [{f.rule}] {f.ref}: {f.message}")
+    print(f"Decision: {d.tier.label}")
+    for r in d.access:
+        print(f"  - {r.tier.label}: {r.message}")
+    general = sorted((f for f in d.findings if f.region is None), key=lambda f: -f.severity)
+    if general:
+        print("Findings (most severe first; High and above block):")
+        for f in general:
+            print(_line(f))
+    for region in d.regions:
+        print(f"Region {region.upper()}: {d.region_status(region).upper()}")
+        for f in sorted((f for f in d.findings if f.region == region), key=lambda f: -f.severity):
+            print(_line(f).replace(f.message, f"[{f.rule}] {f.message}", 1))
+            if f.law:
+                print(f"        Fails {f.law.ref}: {f.law.provision}")
+                print(f"        It requires: {f.law.requirement}")
+                print(f"        {f.law.url}  (rule pack: {f.law.pack} {f.law.pack_version}, {f.law.pack_status})")
+
+
+def _print_check(result: CheckResult) -> None:
+    _print_decision(result.manifest, result.decision)
     if result.ai:
         print(f"AI review: {result.ai.verified} verified finding(s), {result.ai.dropped} dropped (citation did not check out)")
     print("Layers: " + ", ".join(f"{s.layer} {s.duration_ms}ms" for s in result.layers))
@@ -26,12 +48,20 @@ def _print_check(result: CheckResult) -> None:
 
 def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="gate", description="AI Tool Gate, part 1")
-    p.add_argument("--data", type=Path, default=Path("data"), help="folder with org.json and connectors.json")
+    p.add_argument("--data", type=Path, default=Path("data"), help="folder with org.json, connectors.json, policy-packs/")
     p.add_argument("--db", default="gate.db")
     p.add_argument("--log-file", type=Path, default=Path("gate.log"))
     sub = p.add_subparsers(dest="command", required=True)
 
     sub.add_parser("check", help="analyse a submission folder").add_argument("folder", type=Path)
+    sub.add_parser("show", help="show a checked submission").add_argument("id")
+
+    sev = sub.add_parser("severity", help="change the severity of a finding (reviewer's call)")
+    sev.add_argument("id")
+    sev.add_argument("finding")
+    sev.add_argument("level", choices=[s.name.lower() for s in Severity])
+    sev.add_argument("--by", required=True)
+    sev.add_argument("--reason", required=True)
 
     review = sub.add_parser("review", help="approve or reject a checked submission")
     review.add_argument("id")
@@ -41,6 +71,7 @@ def _parser() -> argparse.ArgumentParser:
 
     sub.add_parser("catalogue", help="list approved tools")
     sub.add_parser("audit", help="show the audit log").add_argument("--id")
+    sub.add_parser("packs", help="list country rule packs and their sign-off status").add_argument("--online", action="store_true", help="also check each cited source page")
     return p
 
 
@@ -51,14 +82,31 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "check":
             _print_check(service.check(args.folder))
+        elif args.command == "show":
+            item = store.get(args.id)
+            _print_decision(item.manifest, item.decision)
+            print(f"Status: {item.status}")
+        elif args.command == "severity":
+            decision = service.set_severity(args.id, args.finding, Severity[args.level.upper()], args.by, args.reason)
+            print(f"{args.id} {args.finding} -> {args.level}. Decision is now: {decision.tier.label}")
         elif args.command == "review":
             service.review(args.id, args.outcome, args.by, args.comment)
             print(f"{args.id}: {args.outcome}")
         elif args.command == "catalogue":
             for item in store.catalogue():
                 m = item.manifest
-                regions = "  ".join(f"{r.region}:{r.status}" for r in item.decision.regions)
+                regions = "  ".join(f"{r}:{item.decision.region_status(r)}" for r in item.decision.regions)
                 print(f"{item.id}  {m.name} v{m.version}  {m.type}  {m.team}  {item.decision.tier.label}  owner={m.owner}  {regions}".rstrip())
+        elif args.command == "packs":
+            problems = 0
+            for pack in load_packs(args.data).values():
+                signed = f"reviewed by {pack.reviewed_by} on {pack.reviewed_on}" if pack.reviewed_by else "not signed off"
+                print(f"{pack.region}  {pack.name} {pack.version}  [{pack.status}, {signed}]  {len(pack.checks)} checks")
+                if args.online:
+                    found = verify_sources(pack)
+                    problems += len(found)
+                    print("    sources OK" if not found else "\n".join(f"    PROBLEM {p}" for p in found))
+            return 1 if problems else 0
         else:
             for e in audit.events(args.id):
                 print(f"{e['ts']}  {e['submission_id']}  {e['event']}  {e['payload']}")

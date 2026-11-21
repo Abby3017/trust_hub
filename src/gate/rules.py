@@ -1,7 +1,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from gate.models import Decision, Facts, Manifest, Reason, Ref, Tier
+from gate.models import Decision, Facts, Finding, Manifest, Reason, Ref, Severity, Tier
 from gate.policy import Policy
 
 Hit = tuple[str, Ref | None]
@@ -9,10 +9,34 @@ Check = Callable[[Manifest, Facts, Policy], list[Hit]]
 
 
 @dataclass(frozen=True)
-class Rule:
+class FindingRule:
+    """Something wrong with the tool. The severity is a default the reviewer can change."""
+
+    id: str
+    severity: Severity
+    check: Check
+
+
+@dataclass(frozen=True)
+class AccessRule:
+    """Something the tool can touch. Sets its tier; not an issue."""
+
     id: str
     tier: Tier
     check: Check
+
+
+@dataclass(frozen=True)
+class RuleSet:
+    findings: list[FindingRule]
+    access: list[AccessRule]
+
+    def evaluate(self, manifest: Manifest, facts: Facts, policy: Policy) -> Decision:
+        """Every matching rule is kept. Tier comes from the Decision: no match means Tier 0."""
+        return Decision(
+            access=[Reason(rule=r.id, tier=r.tier, message=msg, evidence=ref) for r in self.access for msg, ref in r.check(manifest, facts, policy)],
+            findings=[Finding(rule=r.id, severity=r.severity, message=msg, evidence=ref) for r in self.findings for msg, ref in r.check(manifest, facts, policy)],
+        )
 
 
 def _secrets(m: Manifest, f: Facts, p: Policy) -> list[Hit]:
@@ -40,10 +64,6 @@ def _undeclared_egress(m: Manifest, f: Facts, p: Policy) -> list[Hit]:
 
 def _undeclared_writes(m: Manifest, f: Facts, p: Policy) -> list[Hit]:
     return [(f"Writes via {r.value}, but the manifest declares no writes", r) for r in f.writes] if not m.writes else []
-
-
-def _ai_findings(m: Manifest, f: Facts, p: Policy) -> list[Hit]:
-    return [(f"AI review: {r.value}", r) for r in f.ai_findings]
 
 
 def _risky_calls(m: Manifest, f: Facts, p: Policy) -> list[Hit]:
@@ -74,29 +94,22 @@ def _reads_internal(m: Manifest, f: Facts, p: Policy) -> list[Hit]:
     return [("Reads internal systems through approved connectors", None)] if m.connectors or f.connectors_used else []
 
 
-DEFAULT_RULES: list[Rule] = [
-    Rule("secret", Tier.BLOCKED, _secrets),
-    Rule("unapproved-write", Tier.BLOCKED, _unapproved_writes),
-    Rule("unapproved-connector", Tier.BLOCKED, _unapproved_connectors),
-    Rule("egress-allowlist", Tier.BLOCKED, _egress_off_allowlist),
-    Rule("undeclared-egress", Tier.BLOCKED, _undeclared_egress),
-    Rule("undeclared-write", Tier.BLOCKED, _undeclared_writes),
-    Rule("risky-call", Tier.BLOCKED, _risky_calls),
-    Rule("ai-finding", Tier.BLOCKED, _ai_findings),
-    Rule("unknown-owner", Tier.BLOCKED, _unknown_owner),
-    Rule("declared-write", Tier.TIER_2, _declared_writes),
-    Rule("personal-data", Tier.TIER_2, _personal_data),
-    Rule("sensitive-data", Tier.TIER_2, _sensitive_class),
-    Rule("llm-company-data", Tier.TIER_2, _llm_with_company_data),
-    Rule("reads-internal", Tier.TIER_1, _reads_internal),
-]
-
-
-def evaluate(rules: list[Rule], manifest: Manifest, facts: Facts, policy: Policy) -> Decision:
-    """All matching reasons are kept; the highest tier wins; no match means Tier 0."""
-    reasons = [
-        Reason(rule=rule.id, tier=rule.tier, message=message, evidence=ref)
-        for rule in rules
-        for message, ref in rule.check(manifest, facts, policy)
-    ]
-    return Decision(tier=max((r.tier for r in reasons), default=Tier.TIER_0), reasons=reasons)
+DEFAULT_RULES = RuleSet(
+    findings=[
+        FindingRule("secret", Severity.BLOCKER, _secrets),
+        FindingRule("unapproved-write", Severity.BLOCKER, _unapproved_writes),
+        FindingRule("unapproved-connector", Severity.HIGH, _unapproved_connectors),
+        FindingRule("egress-allowlist", Severity.HIGH, _egress_off_allowlist),
+        FindingRule("undeclared-write", Severity.HIGH, _undeclared_writes),
+        FindingRule("risky-call", Severity.HIGH, _risky_calls),
+        FindingRule("unknown-owner", Severity.HIGH, _unknown_owner),
+        FindingRule("undeclared-egress", Severity.MEDIUM, _undeclared_egress),
+    ],
+    access=[
+        AccessRule("declared-write", Tier.TIER_2, _declared_writes),
+        AccessRule("personal-data", Tier.TIER_2, _personal_data),
+        AccessRule("sensitive-data", Tier.TIER_2, _sensitive_class),
+        AccessRule("llm-company-data", Tier.TIER_2, _llm_with_company_data),
+        AccessRule("reads-internal", Tier.TIER_1, _reads_internal),
+    ],
+)

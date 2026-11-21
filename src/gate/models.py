@@ -1,7 +1,7 @@
 from enum import IntEnum
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
 
 
 class Tier(IntEnum):
@@ -13,6 +13,35 @@ class Tier(IntEnum):
     @property
     def label(self) -> str:
         return "Blocked" if self is Tier.BLOCKED else f"Tier {self.value}"
+
+
+class Severity(IntEnum):
+    """SonarQube's scale. Findings at or above BLOCKS_AT stop a tool; the rest are for the reviewer to weigh."""
+
+    INFO = 0
+    LOW = 1
+    MEDIUM = 2
+    HIGH = 3
+    BLOCKER = 4
+
+    @property
+    def label(self) -> str:
+        return self.name.capitalize()
+
+
+BLOCKS_AT = Severity.HIGH
+
+
+def parse_severity(value: object) -> object:
+    if isinstance(value, str):
+        try:
+            return Severity[value.upper()]
+        except KeyError:
+            raise ValueError(f"unknown severity '{value}'; use one of {[s.name.lower() for s in Severity]}") from None
+    return value
+
+
+SeverityLevel = Annotated[Severity, BeforeValidator(parse_severity)]  # accepts "high" as well as the enum
 
 
 class Llm(BaseModel):
@@ -100,7 +129,6 @@ class Facts(BaseModel):
     egress: list[Ref] = Field(default_factory=list)
     secrets: list[Ref] = Field(default_factory=list)
     risky_calls: list[Ref] = Field(default_factory=list)
-    ai_findings: list[Ref] = Field(default_factory=list)  # verified AI review findings
 
     @classmethod
     def merge(cls, parts: list["Facts"]) -> "Facts":
@@ -109,6 +137,12 @@ class Facts(BaseModel):
             for name in cls.model_fields:
                 getattr(merged, name).extend(getattr(part, name))
         return merged
+
+
+class LayerStat(BaseModel):
+    layer: str
+    duration_ms: float
+    findings: int
 
 
 class Citation(BaseModel):
@@ -120,51 +154,91 @@ class AiFinding(BaseModel):
     """One difference between what the builder claims and what the tool does."""
 
     kind: Literal["purpose_mismatch", "undeclared_data_flow", "hardcoded_credential", "instruction_risk"]
+    severity: SeverityLevel
     claim: str
     actual: str
     citation: Citation
 
 
-class LayerStat(BaseModel):
-    layer: str
-    duration_ms: float
-    findings: int
+class Law(BaseModel):
+    """Which provision of which law a finding rests on, and where that rule came from."""
+
+    pack: str
+    pack_version: str
+    pack_status: str  # draft until Legal signs the pack off
+    ref: str  # e.g. "GDPR Art. 44-46"
+    provision: str  # what that provision is about
+    requirement: str  # what it requires, in plain words
+    url: str
+
+
+class Finding(BaseModel):
+    """An issue the reviewer can rank. Severity starts at the rule's default and can be changed."""
+
+    id: str = ""  # F1, F2, ... within one submission
+    rule: str
+    severity: SeverityLevel
+    default_severity: SeverityLevel | None = None
+    message: str
+    evidence: Ref | None = None
+    region: str | None = None  # set for country-law findings
+    law: Law | None = None
+
+    @model_validator(mode="after")
+    def _remember_default(self) -> "Finding":
+        if self.default_severity is None:
+            self.default_severity = self.severity
+        return self
+
+    @property
+    def blocks(self) -> bool:
+        return self.severity >= BLOCKS_AT
 
 
 class Reason(BaseModel):
+    """Why a tool sits in Tier 1 or 2: what it can touch. Not an issue, so no severity."""
+
     rule: str
     tier: Tier
     message: str
     evidence: Ref | None = None
 
 
-class RegionFinding(BaseModel):
-    """One country-law check that fired. Carries the legal reference for the dashboard."""
+class SimilarTool(BaseModel):
+    """An approved tool that looks like the one being checked. Advisory only."""
 
-    rule: str  # e.g. EU-01
-    title: str
-    ref: str  # e.g. "GDPR Art. 44-46"
-    url: str
-    effect: Literal["block", "review"]
-    message: str
-
-
-class RegionResult(BaseModel):
-    region: str
-    status: Literal["ok", "review", "blocked"]
-    findings: list[RegionFinding] = Field(default_factory=list)
+    id: str
+    name: str
+    team: str
+    owner: str
+    level: Literal["likely-duplicate", "related"]
+    score: float
+    purpose: float
+    systems: float | None  # None when neither tool uses a connector
+    implementation: float | None  # None when the tools are different types or languages
 
 
 class Decision(BaseModel):
-    tier: Tier
-    reasons: list[Reason]
-    regions: list[RegionResult] = Field(default_factory=list)
+    access: list[Reason] = Field(default_factory=list)
+    findings: list[Finding] = Field(default_factory=list)
+    regions: list[str] = Field(default_factory=list)  # regions the tool is meant for
+    similar: list[SimilarTool] = Field(default_factory=list)
+
+    @property
+    def tier(self) -> Tier:
+        if any(f.blocks for f in self.findings if f.region is None):
+            return Tier.BLOCKED
+        return max((r.tier for r in self.access), default=Tier.TIER_0)
+
+    def region_status(self, region: str) -> Literal["ok", "review", "blocked"]:
+        worst = max((f.severity for f in self.findings if f.region == region), default=Severity.INFO)
+        return "blocked" if worst >= BLOCKS_AT else "review" if worst >= Severity.MEDIUM else "ok"
 
     @property
     def block_reason(self) -> str | None:
         """Why this tool cannot be approved, or None if it can."""
         if self.tier is Tier.BLOCKED:
             return "Blocked: the builder must fix it and resubmit"
-        if self.regions and all(r.status == "blocked" for r in self.regions):
+        if self.regions and all(self.region_status(r) == "blocked" for r in self.regions):
             return "Blocked in every region it is meant for: the builder must fix it and resubmit"
         return None

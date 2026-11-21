@@ -9,11 +9,11 @@ from gate.ai_review import AiReview
 from gate.audit import AuditLog
 from gate.errors import ReviewError
 from gate.intake import load_submission
-from gate.models import Decision, LayerStat, Manifest
+from gate.models import Decision, Finding, LayerStat, Manifest, Severity
 from gate.pipeline import AnalysisPipeline
 from gate.policy import Policy
 from gate.regions import RegionPack, evaluate_regions
-from gate.rules import Rule, evaluate
+from gate.rules import RuleSet
 from gate.store import SubmissionStore
 
 
@@ -30,10 +30,14 @@ class CheckResult(BaseModel):
     ai: AiSummary | None = None  # None when the AI review is switched off
 
 
-class GateService:
-    """Submit -> analyse -> decide -> record; then a human approves or rejects."""
+def _number(findings: list[Finding]) -> list[Finding]:
+    return [f.model_copy(update={"id": f"F{i}"}) for i, f in enumerate(findings, 1)]
 
-    def __init__(self, pipeline: AnalysisPipeline, rules: list[Rule], policy: Policy, packs: dict[str, RegionPack], store: SubmissionStore, audit: AuditLog, ai: AiReview | None = None) -> None:
+
+class GateService:
+    """Submit -> analyse -> decide -> record; then a human ranks the findings and approves or rejects."""
+
+    def __init__(self, pipeline: AnalysisPipeline, rules: RuleSet, policy: Policy, packs: dict[str, RegionPack], store: SubmissionStore, audit: AuditLog, ai: AiReview | None = None) -> None:
         self._pipeline = pipeline
         self._rules = rules
         self._policy = policy
@@ -50,14 +54,17 @@ class GateService:
         self._audit.record(sid, "submitted", {"tool": m.name, "version": m.version, "type": m.type, "language": m.language, "team": m.team})
 
         facts, layers = self._pipeline.run(sub)
+        decision = self._rules.evaluate(m, facts, self._policy)
+        findings = list(decision.findings)
         ai = None
         if self._ai:
             review = self._ai.run(sub, facts)
-            facts.ai_findings.extend(review.findings)
+            findings += review.findings
             layers.append(review.stat)
             ai = AiSummary(verified=len(review.findings), dropped=len(review.dropped))
-        decision = evaluate(self._rules, m, facts, self._policy)
-        decision = decision.model_copy(update={"regions": evaluate_regions(m, self._packs)})
+        findings += evaluate_regions(m, self._packs)
+        decision = decision.model_copy(update={"findings": _number(findings), "regions": m.regions})
+
         self._store.add(sid, m, decision)
         self._audit.record(
             sid,
@@ -65,14 +72,34 @@ class GateService:
             {
                 "tool": m.name,
                 "tier": decision.tier.label,
-                "reasons": [r.rule for r in decision.reasons],
-                "regions": {r.region: {"status": r.status, "rules": [f.rule for f in r.findings]} for r in decision.regions},
+                "findings": [{"id": f.id, "rule": f.rule, "severity": f.severity.label, "region": f.region} for f in decision.findings],
+                "regions": {r: decision.region_status(r) for r in decision.regions},
                 "ai": ai.model_dump() if ai else None,
                 "layers": [s.model_dump() for s in layers],
                 "total_ms": round((time.perf_counter() - start) * 1000, 2),
             },
         )
         return CheckResult(id=sid, manifest=m, decision=decision, layers=layers, ai=ai)
+
+    def set_severity(self, sid: str, finding_id: str, severity: Severity, reviewer: str, reason: str) -> Decision:
+        """The reviewer's call: re-rank one finding. Always logged with a reason."""
+        item = self._store.get(sid)
+        if item.status != "pending":
+            raise ReviewError(f"{sid} is already {item.status}")
+        if not reason.strip():
+            raise ReviewError("a reason is required to change a severity")
+        finding = next((f for f in item.decision.findings if f.id == finding_id), None)
+        if finding is None:
+            raise ReviewError(f"{sid} has no finding {finding_id}")
+        updated = [f.model_copy(update={"severity": severity}) if f.id == finding_id else f for f in item.decision.findings]
+        decision = item.decision.model_copy(update={"findings": updated})
+        self._store.update_decision(sid, decision)
+        self._audit.record(
+            sid,
+            "severity_changed",
+            {"tool": item.manifest.name, "finding": finding_id, "rule": finding.rule, "from": finding.severity.label, "to": severity.label, "reviewer": reviewer, "reason": reason, "tier": decision.tier.label},
+        )
+        return decision
 
     def review(self, sid: str, outcome: Literal["approved", "rejected"], reviewer: str, comment: str = "") -> None:
         item = self._store.get(sid)

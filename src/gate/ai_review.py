@@ -6,7 +6,7 @@ from typing import Protocol
 from pydantic import BaseModel
 
 from gate.citations import verify
-from gate.models import AiFinding, Facts, LayerStat, Ref, Submission
+from gate.models import AiFinding, Facts, Finding, LayerStat, Ref, Submission
 from gate.observability import emit
 
 
@@ -36,7 +36,7 @@ class MockAiReviewer:
 
 
 class AiReviewResult(BaseModel):
-    findings: list[Ref]  # verified findings, as evidence the rules can use
+    findings: list[Finding]  # verified findings, ranked by the reviewer's severity
     dropped: list[AiFinding]  # citations that did not check out
     stat: LayerStat
 
@@ -51,7 +51,15 @@ class AiReview:
         start = time.perf_counter()
         verified, dropped = verify(sub, self._reviewer.review(sub, facts))
         layer = self._reviewer.layer
-        refs = [Ref(value=f"claim: {f.claim} / actual: {f.actual}", location=f.citation.location, layer=layer) for f in verified]
-        stat = LayerStat(layer=layer, duration_ms=round((time.perf_counter() - start) * 1000, 2), findings=len(refs))
+        findings = [
+            Finding(
+                rule=f"ai-{f.kind.replace('_', '-')}",
+                severity=f.severity,
+                message=f"claim: {f.claim} / actual: {f.actual}",
+                evidence=Ref(value=f.citation.quote, location=f.citation.location, layer=layer),
+            )
+            for f in verified
+        ]
+        stat = LayerStat(layer=layer, duration_ms=round((time.perf_counter() - start) * 1000, 2), findings=len(findings))
         emit("ai_review_done", tool=sub.manifest.name, verified=len(verified), dropped=len(dropped), dropped_at=[f.citation.location for f in dropped])
-        return AiReviewResult(findings=refs, dropped=dropped, stat=stat)
+        return AiReviewResult(findings=findings, dropped=dropped, stat=stat)

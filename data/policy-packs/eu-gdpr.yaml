@@ -1,38 +1,57 @@
-# Mock rule pack for demo purposes. Legal/DPO must own and sign off the real one.
+# Mock rule pack for the demo. Status stays "draft" until the DPO/Legal reviews every check
+# and fills in reviewed_by / reviewed_on. Findings show this status.
 region: eu
 name: EU GDPR
 version: "2026-11-22"
+status: draft
+reviewed_by: null
+reviewed_on: null
 free_flow: [eu, uk]                  # EU adequacy decision for the UK, valid to 27 Dec 2031
 accepted_mechanisms: [scc, bcr, adequacy]
 special_categories: [health, biometric, genetic, union, religion, ethnicity, political, sexual_orientation]
 checks:
   - id: EU-01
     kind: transfer
+    severity: high
     title: Personal data leaves the EU without a transfer mechanism
     ref: GDPR Art. 44-46
+    provision: "Chapter V: transfers to third countries (Art. 44 general principle, Art. 45 adequacy, Art. 46 safeguards)"
+    requirement: Personal data may only leave the EU/EEA if the destination has an adequacy decision (Art. 45) or the transfer has appropriate safeguards such as standard contractual clauses or binding corporate rules (Art. 46).
     url: https://gdpr-info.eu/art-44-gdpr/
-    effect: block
+    marker: General principle for transfers
   - id: EU-02
     kind: lawful_basis
+    severity: high
     title: No lawful basis declared for personal data
-    ref: GDPR Art. 6
+    ref: GDPR Art. 6(1)
+    provision: "Art. 6: lawfulness of processing"
+    requirement: Processing personal data is lawful only if at least one of the six legal bases applies, for example consent, contract or legitimate interests.
     url: https://gdpr-info.eu/art-6-gdpr/
-    effect: block
+    marker: Lawfulness of processing
   - id: EU-03
     kind: special_category_dpia
+    severity: high
     title: Special-category data without a DPIA
-    ref: GDPR Art. 9 and 35(3)(b)
+    ref: GDPR Art. 35(3)(b) and Art. 9
+    provision: "Art. 35: data protection impact assessment (large-scale processing of Art. 9 special-category data)"
+    requirement: A data protection impact assessment must be done before large-scale processing of special-category data such as health, biometric or union membership. Art. 9 also needs a specific condition to process it at all.
     url: https://gdpr-info.eu/art-35-gdpr/
-    effect: block
+    marker: Data protection impact assessment
   - id: EU-04
     kind: automated_decision
+    severity: high
     title: Automated decision about people with no human review
-    ref: GDPR Art. 22
+    ref: GDPR Art. 22(1)
+    provision: "Art. 22: automated individual decision-making, including profiling"
+    requirement: A person has the right not to be subject to a decision based solely on automated processing that has legal or similarly significant effects. The exceptions (contract, law, explicit consent) still need safeguards, including human intervention.
     url: https://gdpr-info.eu/art-22-gdpr/
-    effect: block
+    marker: Automated individual decision-making
   - id: EU-05
     kind: retention
+    severity: medium
     title: Retention period not declared
     ref: GDPR Art. 5(1)(e)
+    provision: "Art. 5(1)(e): storage limitation principle"
+    requirement: Personal data must be kept in identifiable form no longer than necessary for the purposes it was processed for.
     url: https://gdpr-info.eu/art-5-gdpr/
-    effect: review
+    marker: storage limitation

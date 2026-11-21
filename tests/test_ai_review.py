@@ -6,7 +6,7 @@ from gate.models import AiFinding
 
 
 def finding(location, quote):
-    return AiFinding(kind="purpose_mismatch", claim="c", actual="a", citation={"location": location, "quote": quote})
+    return AiFinding(kind="purpose_mismatch", severity="high", claim="c", actual="a", citation={"location": location, "quote": quote})
 
 
 def test_deterministic_layers_alone_miss_the_ai_only_cases():
@@ -19,15 +19,17 @@ def test_ai_review_blocks_the_split_key_with_a_verified_citation(parts):
     service, _, _ = parts
     result = service.check(SUBMISSIONS / "s6-project-margin-calc")
     assert result.decision.tier.label == "Blocked"
-    [reason] = [r for r in result.decision.reasons if r.rule == "ai-finding"]
-    assert reason.evidence.location == "main.py:3" and reason.evidence.layer == "mock-ai-review"
+    [found] = [f for f in result.decision.findings if f.rule == "ai-hardcoded-credential"]
+    assert found.evidence.location == "main.py:3" and found.evidence.layer == "mock-ai-review"
+    assert found.severity.label == "Blocker"
 
 
 def test_unverifiable_finding_is_dropped_and_counted(parts):
     service, _, audit = parts
     result = service.check(SUBMISSIONS / "s8-hr-case-summariser")
     assert (result.ai.verified, result.ai.dropped) == (2, 1)
-    assert {r.evidence.location for r in result.decision.reasons if r.rule == "ai-finding"} == {"SKILL.md:7", "SKILL.md:9"}
+    ai = {f.evidence.location: f.severity.label for f in result.decision.findings if f.rule.startswith("ai-")}
+    assert ai == {"SKILL.md:7": "High", "SKILL.md:9": "Blocker"}  # ranked, so the reviewer sees the worst first
     assert audit.events(result.id)[1]["payload"]["ai"] == {"verified": 2, "dropped": 1}
 
 

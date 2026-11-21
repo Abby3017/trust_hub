@@ -4,6 +4,7 @@ import pytest
 
 from conftest import DATA, SUBMISSIONS, make_manifest
 from gate.errors import ReviewError
+from gate.models import Decision
 from gate.regions import evaluate_regions, load_packs
 
 
@@ -12,8 +13,13 @@ def packs():
     return load_packs(DATA)
 
 
-def results(packs, **over):
-    return {r.region: r for r in evaluate_regions(make_manifest(**over), packs)}
+def outcome(packs, **over) -> Decision:
+    m = make_manifest(**over)
+    return Decision(findings=evaluate_regions(m, packs), regions=m.regions)
+
+
+def rules(d: Decision, region: str) -> set[str]:
+    return {f.rule for f in d.findings if f.region == region}
 
 
 def privacy(**over):
@@ -23,50 +29,52 @@ def privacy(**over):
 
 def test_same_tool_gets_different_answers_in_eu_and_uk(parts):
     service, _, _ = parts
-    regions = {r.region: r for r in service.check(SUBMISSIONS / "s4-timesheet-anomaly").decision.regions}
-    assert regions["eu"].status == "blocked"
-    assert {f.rule for f in regions["eu"].findings} == {"EU-01", "EU-04"}  # IDTA is not an EU mechanism; Art. 22
-    assert regions["uk"].status == "review"
-    assert [f.rule for f in regions["uk"].findings] == ["UK-04"]  # safeguards, not a ban, without special-category data
+    d = service.check(SUBMISSIONS / "s4-timesheet-anomaly").decision
+    assert d.region_status("eu") == "blocked" and rules(d, "eu") == {"EU-01", "EU-04"}  # IDTA is not an EU mechanism; Art. 22
+    assert d.region_status("uk") == "review" and rules(d, "uk") == {"UK-04"}  # safeguards, not a ban, without special-category data
 
 
-def test_findings_carry_the_law_reference_for_the_dashboard(parts):
+def test_a_finding_says_which_provision_failed_and_what_it_requires(parts):
     service, _, _ = parts
-    eu = service.check(SUBMISSIONS / "s4-timesheet-anomaly").decision.regions[0]
-    assert eu.region == "eu" and eu.findings[0].ref == "GDPR Art. 44-46"
-    assert eu.findings[0].url.startswith("https://gdpr-info.eu/")
+    d = service.check(SUBMISSIONS / "s4-timesheet-anomaly").decision
+    eu01 = next(f for f in d.findings if f.rule == "EU-01")
+    assert eu01.law.ref == "GDPR Art. 44-46"
+    assert eu01.law.provision.startswith("Chapter V") and "adequacy decision" in eu01.law.requirement
+    assert eu01.law.url == "https://gdpr-info.eu/art-44-gdpr/"
+    assert eu01.law.pack_status == "draft"  # shown so nobody mistakes it for a signed-off rule
 
 
 def test_uk_blocks_automated_decisions_on_special_category_data(packs):
-    r = results(packs, **privacy(data_location="uk", categories=["health"], dpia_ref="DPIA-1", automated_decision=True))
-    assert r["uk"].status == "blocked"
+    d = outcome(packs, **privacy(data_location="uk", categories=["health"], dpia_ref="DPIA-1", automated_decision=True))
+    assert d.region_status("uk") == "blocked"
+    uk04 = next(f for f in d.findings if f.rule == "UK-04")
+    assert uk04.default_severity.label == "Medium" and uk04.severity.label == "High"
 
 
 def test_special_category_data_needs_a_dpia(packs):
-    r = results(packs, **privacy(categories=["health"]))
-    assert {f.rule for f in r["eu"].findings} == {"EU-03"} and {f.rule for f in r["uk"].findings} >= {"UK-03"}
+    d = outcome(packs, **privacy(categories=["health"]))
+    assert rules(d, "eu") == {"EU-03"} and "UK-03" in rules(d, "uk")
 
 
 def test_personal_data_may_move_between_eu_and_uk_without_a_mechanism(packs):
-    r = results(packs, **privacy(data_location="uk"))
-    assert r["eu"].status == r["uk"].status == "ok"
+    d = outcome(packs, **privacy(data_location="uk"))
+    assert d.region_status("eu") == d.region_status("uk") == "ok"
 
 
 def test_llm_endpoint_counts_as_a_transfer(packs):
-    r = results(packs, llm={"used": True, "endpoint_region": "us"}, **privacy())
-    assert {f.rule for f in r["eu"].findings} == {"EU-01"}
+    assert rules(outcome(packs, llm={"used": True, "endpoint_region": "us"}, **privacy()), "eu") == {"EU-01"}
 
 
 def test_missing_declarations_are_flagged(packs):
-    r = results(packs, personal_data=True, regions=["eu"])
-    assert {f.rule for f in r["eu"].findings} == {"EU-01", "EU-02", "EU-05"}
+    d = outcome(packs, personal_data=True, regions=["eu"])
+    assert rules(d, "eu") == {"EU-01", "EU-02", "EU-05"} and d.region_status("eu") == "blocked"
 
 
 def test_region_without_a_pack_is_not_silently_approved(packs):
-    assert results(packs, regions=["jp"])["jp"].status == "review"
+    assert outcome(packs, regions=["jp"]).region_status("jp") == "review"
 
 
-def test_tool_without_regions_has_no_region_results(packs):
+def test_tool_without_regions_has_no_region_findings(packs):
     assert evaluate_regions(make_manifest(), packs) == []
 
 
@@ -88,7 +96,13 @@ def test_tool_blocked_in_one_region_can_still_be_approved_for_the_other(parts):
     assert [i.manifest.name for i in store.catalogue()] == ["timesheet-anomaly"]
 
 
-def test_checked_event_records_region_outcome(parts):
+def test_checked_event_records_findings_and_region_outcome(parts):
     service, _, audit = parts
     result = service.check(SUBMISSIONS / "s4-timesheet-anomaly")
-    assert audit.events(result.id)[1]["payload"]["regions"] == {"eu": {"status": "blocked", "rules": ["EU-01", "EU-04"]}, "uk": {"status": "review", "rules": ["UK-04"]}}
+    payload = audit.events(result.id)[1]["payload"]
+    assert payload["regions"] == {"eu": "blocked", "uk": "review"}
+    assert {(f["id"], f["rule"], f["severity"], f["region"]) for f in payload["findings"]} == {
+        ("F1", "EU-01", "High", "eu"),
+        ("F2", "EU-04", "High", "eu"),
+        ("F3", "UK-04", "Medium", "uk"),
+    }
