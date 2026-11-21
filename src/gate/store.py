@@ -1,0 +1,56 @@
+import sqlite3
+from typing import Literal
+
+from pydantic import BaseModel
+
+from gate.audit import now
+from gate.errors import ReviewError
+from gate.models import Decision, Manifest
+
+Status = Literal["pending", "approved", "rejected"]
+
+
+class StoredSubmission(BaseModel):
+    id: str
+    manifest: Manifest
+    decision: Decision
+    status: Status
+    created_at: str
+
+
+class SubmissionStore:
+    """Submissions and the catalogue (the approved ones)."""
+
+    def __init__(self, conn: sqlite3.Connection) -> None:
+        self._conn = conn
+
+    def add(self, sid: str, manifest: Manifest, decision: Decision) -> None:
+        with self._conn:
+            self._conn.execute(
+                "INSERT INTO submissions (id, manifest, decision, status, created_at) VALUES (?, ?, ?, 'pending', ?)",
+                (sid, manifest.model_dump_json(), decision.model_dump_json(), now()),
+            )
+
+    def get(self, sid: str) -> StoredSubmission:
+        row = self._conn.execute("SELECT * FROM submissions WHERE id = ?", (sid,)).fetchone()
+        if row is None:
+            raise ReviewError(f"unknown submission id: {sid}")
+        return self._to_model(row)
+
+    def set_status(self, sid: str, status: Status) -> None:
+        with self._conn:
+            self._conn.execute("UPDATE submissions SET status = ? WHERE id = ?", (status, sid))
+
+    def catalogue(self) -> list[StoredSubmission]:
+        rows = self._conn.execute("SELECT * FROM submissions WHERE status = 'approved' ORDER BY created_at").fetchall()
+        return [self._to_model(r) for r in rows]
+
+    @staticmethod
+    def _to_model(row: sqlite3.Row) -> StoredSubmission:
+        return StoredSubmission(
+            id=row["id"],
+            manifest=Manifest.model_validate_json(row["manifest"]),
+            decision=Decision.model_validate_json(row["decision"]),
+            status=row["status"],
+            created_at=row["created_at"],
+        )

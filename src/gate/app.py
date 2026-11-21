@@ -1,0 +1,22 @@
+from pathlib import Path
+
+from gate.analyzers.code import MockCodeScanner
+from gate.analyzers.secrets import MockSecretScanner
+from gate.analyzers.skill import SkillScanner
+from gate.analyzers.workflow import WorkflowWalker
+from gate.audit import AuditLog
+from gate.db import connect
+from gate.pipeline import AnalysisPipeline
+from gate.policy import load_policy
+from gate.rules import DEFAULT_RULES
+from gate.service import GateService
+from gate.store import SubmissionStore
+
+
+def build_service(data_dir: Path, db_path: str) -> tuple[GateService, SubmissionStore, AuditLog]:
+    """Composition root: the only place that knows which concrete parts are plugged in."""
+    policy = load_policy(data_dir)
+    conn = connect(db_path)
+    store, audit = SubmissionStore(conn), AuditLog(conn)
+    pipeline = AnalysisPipeline([MockSecretScanner(), MockCodeScanner(policy), WorkflowWalker(policy), SkillScanner(policy)])
+    return GateService(pipeline, DEFAULT_RULES, policy, store, audit), store, audit

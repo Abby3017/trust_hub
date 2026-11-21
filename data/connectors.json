@@ -1,0 +1,9 @@
+{
+  "connectors": [
+    {"id": "oracle-erp-read", "host": "erp.northwind.example", "access": "read"},
+    {"id": "oracle-erp-write", "host": "erp.northwind.example", "access": "write"},
+    {"id": "hr-roster-read", "host": "hr.northwind.example", "access": "read"},
+    {"id": "sharepoint-read", "host": "sharepoint.northwind.example", "access": "read"}
+  ],
+  "egress_allowlist": ["api.anthropic.com"]
+}

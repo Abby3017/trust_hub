@@ -1,0 +1,8 @@
+name: cost-report-emailer
+type: code
+language: typescript
+entrypoint: main.ts
+owner: ravi.p
+team: project-controls
+purpose: Formats the weekly cost report for the project team.
+data_class: internal

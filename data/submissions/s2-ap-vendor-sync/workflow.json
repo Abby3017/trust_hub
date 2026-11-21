@@ -1,0 +1,13 @@
+{
+  "nodes": [
+    {"name": "Daily", "type": "n8n-nodes-base.scheduleTrigger", "parameters": {}},
+    {"name": "Fetch vendors", "type": "n8n-nodes-base.httpRequest", "parameters": {
+      "method": "GET",
+      "url": "https://erp.northwind.example/api/vendors",
+      "headers": {"Authorization": "Bearer sk-live-9f8a7b6c5d4e3f2a1b0c"}
+    }}
+  ],
+  "connections": {
+    "Daily": {"main": [[{"node": "Fetch vendors", "type": "main", "index": 0}]]}
+  }
+}

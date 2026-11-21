@@ -1,0 +1,11 @@
+{
+  "nodes": [
+    {"name": "Monthly", "type": "n8n-nodes-base.scheduleTrigger", "parameters": {}},
+    {"name": "Fetch GL", "type": "n8n-nodes-base.httpRequest", "parameters": {"method": "GET", "url": "https://erp.northwind.example/api/gl-extract"}},
+    {"name": "Clean rows", "type": "n8n-nodes-base.code", "parameters": {}}
+  ],
+  "connections": {
+    "Monthly": {"main": [[{"node": "Fetch GL", "type": "main", "index": 0}]]},
+    "Fetch GL": {"main": [[{"node": "Clean rows", "type": "main", "index": 0}]]}
+  }
+}

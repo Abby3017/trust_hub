@@ -1,0 +1,8 @@
+{
+  "s1-finance-gl-cleaner": "Tier 1",
+  "s2-ap-vendor-sync": "Blocked",
+  "s3-accrual-push": "Blocked",
+  "s4-timesheet-anomaly": "Tier 2",
+  "s5-cost-report-emailer": "Blocked",
+  "s7-board-pack-summariser": "Tier 0"
+}

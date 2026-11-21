@@ -1,0 +1,7 @@
+name: gl-extract-cleaner
+type: workflow
+owner: priya.n
+team: finance
+purpose: Cleans the monthly GL extract and flags missing cost centres. Read-only.
+data_class: internal
+connectors: [oracle-erp-read]

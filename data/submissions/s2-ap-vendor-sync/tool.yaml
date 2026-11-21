@@ -1,0 +1,7 @@
+name: ap-vendor-sync
+type: workflow
+owner: omar.k
+team: finance
+purpose: Copies the vendor list from the ERP for AP reporting. Read-only.
+data_class: internal
+connectors: [oracle-erp-read]

@@ -1,0 +1,10 @@
+name: timesheet-anomaly
+type: code
+language: python
+entrypoint: main.py
+owner: aiko.t
+team: analytics
+purpose: Flags unusual timesheet hours using the HR roster. Read-only.
+data_class: confidential
+personal_data: true
+connectors: [hr-roster-read]
