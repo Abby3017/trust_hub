@@ -14,3 +14,10 @@ checks:
     source: Data Classification Policy, section 3.1 (mock)
     requirement: Any tool that handles personal data must be classified confidential or restricted, so the access and retention controls for those classes apply.
     params: {classes: [confidential, restricted]}
+  - id: CO-02
+    kind: approved_write_paths
+    severity: high
+    title: Company data may only be changed through approved write processes
+    source: Data Integrity Policy, section 2.2 (mock)
+    requirement: A tool may change company data only through an approved write process, for example the finance month-end journal posting, which has a manager approval step. Direct database writes are not allowed.
+    params: {allowed: [oracle-erp-write]}

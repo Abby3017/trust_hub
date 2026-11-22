@@ -62,6 +62,15 @@ def _no_writes(m: Manifest, f: Facts, spec: PolicyCheck) -> str | None:
     return None
 
 
+def _approved_write_paths(m: Manifest, f: Facts, spec: PolicyCheck) -> str | None:
+    """Company data may only be changed through approved processes. A direct database write, or any write path not on the list, is flagged."""
+    allowed = spec.params["allowed"]
+    paths = [r.value for r in f.writes] or list(m.writes)
+    bad = sorted({p for p in [*paths, *m.writes] if p not in allowed})
+    verb = "is not an approved write process" if len(bad) == 1 else "are not approved write processes"
+    return f"Writes via {', '.join(bad)}, which {verb} (allowed: {', '.join(allowed)})" if bad else None
+
+
 def _llm_regions(m: Manifest, f: Facts, spec: PolicyCheck) -> str | None:
     allowed = spec.params["regions"]
     if m.llm.used and m.llm.endpoint_region not in allowed:
@@ -70,7 +79,7 @@ def _llm_regions(m: Manifest, f: Facts, spec: PolicyCheck) -> str | None:
     return None
 
 
-CHECKS: dict[str, Check] = {"personal_data_class": _personal_data_class, "write_class": _write_class, "no_writes": _no_writes, "llm_regions": _llm_regions}
+CHECKS: dict[str, Check] = {"personal_data_class": _personal_data_class, "write_class": _write_class, "no_writes": _no_writes, "approved_write_paths": _approved_write_paths, "llm_regions": _llm_regions}
 
 
 def load_policies(data_dir: Path) -> dict[str, PolicyPack]:

@@ -19,7 +19,7 @@ def regions(decision):
 
 def test_each_package_is_owned_by_priya_or_david():
     owners = {d.name: preview_upload(package(d.name)).owner for d in sorted(UPLOADS.iterdir()) if d.is_dir()}
-    assert owners == {"1-good-skill-priya": "priya.n", "2-good-workflow-priya": "priya.n", "3-bad-python-david": "david.c", "4-good-typescript-david": "david.c"}
+    assert owners == {"1-good-skill-priya": "priya.n", "2-good-workflow-priya": "priya.n", "3-bad-python-david": "david.c", "4-good-typescript-david": "david.c", "5-bad-typescript-priya": "priya.n"}
 
 
 def test_good_skill_is_tier_0_and_fine_everywhere(parts):
@@ -37,7 +37,7 @@ def test_bad_python_is_blocked_and_fails_the_law_for_what_its_code_really_does(p
     result = submit_upload(service, package("3-bad-python-david"))
     d = result.decision
     assert d.tier.label == "Blocked" and d.block_reason
-    assert {f.rule for f in d.findings if f.region is None} == {"secret", "egress-allowlist", "undeclared-write", "undeclared-egress", "ai-personal-data", "PC-01", "CO-01"}
+    assert {f.rule for f in d.findings if f.region is None} == {"secret", "egress-allowlist", "undeclared-write", "undeclared-egress", "ai-personal-data", "PC-01", "CO-01", "CO-02"}
     assert regions(d) == {"us": "ok", "uk": "blocked", "eu": "blocked"}  # hidden personal data: the declaration said none
     eu01 = next(f for f in d.findings if f.rule == "EU-01")
     assert eu01.triggered_by == "AI-verified code fact @ main.py:7" and eu01.law.ref == "GDPR Art. 44-46"

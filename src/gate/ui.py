@@ -7,7 +7,7 @@ from pathlib import Path
 import streamlit as st
 
 from gate.app import build_service
-from gate.demo import MockActivity, display_status, finding_counts, load_mock, preview_upload, reset_demo, similar_upload, submit_upload
+from gate.demo import MockActivity, display_status, failed_checks, finding_counts, load_mock, preview_upload, reset_demo, similar_upload, submit_upload, tool_zip
 from gate.errors import GateError
 from gate.llm_review import make_reviewer
 from gate.models import Finding, Severity, SimilarTool
@@ -118,6 +118,8 @@ def _evidence(item: StoredSubmission, mock: MockActivity, key: str, links: bool 
         st.markdown(f"##### Forks: {len(a.forks)} ({SAMPLE})")
         for fork in a.forks:
             st.markdown(f"- **{fork.by}** ({fork.team}): {fork.note}. _{fork.status}_")
+        file_name, data = tool_zip(item)
+        st.download_button("Download tool files (.zip)", data, file_name=file_name, mime="application/zip", key=f"download-{key}-{item.id}")
         if st.button("Fork this tool", key=f"fork-{key}-{item.id}"):
             _fork_notice()
 
@@ -126,7 +128,7 @@ def _pick(items: list[StoredSubmission], key: str) -> StoredSubmission | None:
     if not items:
         st.info("Nothing here yet.")
         return None
-    chosen = st.selectbox("Open a tool", items, format_func=lambda i: f"{i.manifest.name}  ·  {display_status(i)}", key=f"pick-{key}")
+    chosen = st.selectbox("Open a tool", items, format_func=lambda i: f"{i.manifest.name}  ·  {display_status(i)}  ·  failed checks: {failed_checks(i.decision)}", key=f"pick-{key}")
     return chosen
 
 
@@ -195,7 +197,7 @@ def _upload_actions(who: str, service, files: dict[str, bytes], round_: int) -> 
 
 def _row(i: StoredSubmission, mock: MockActivity) -> dict:
     a = mock.of(i.manifest.name)
-    return {"Tool": i.manifest.name, "Owner": i.manifest.owner, "Team": i.manifest.team, "Type": i.manifest.type, "Status": display_status(i), "Decision": i.decision.summary(), "Findings": finding_counts(i.decision), f"Runs 30d ({SAMPLE})": a.runs_30d, f"Forks ({SAMPLE})": len(a.forks)}
+    return {"Tool": i.manifest.name, "Owner": i.manifest.owner, "Team": i.manifest.team, "Type": i.manifest.type, "Status": display_status(i), "Decision": i.decision.summary(), "Failed checks": failed_checks(i.decision), "Findings": finding_counts(i.decision), f"Runs 30d ({SAMPLE})": a.runs_30d, f"Forks ({SAMPLE})": len(a.forks)}
 
 
 def _manager_view(who: str, items: list[StoredSubmission], service, audit, mock: MockActivity) -> None:
@@ -207,7 +209,7 @@ def _manager_view(who: str, items: list[StoredSubmission], service, audit, mock:
         column.metric(label, value)
 
     st.subheader("What my team has built")
-    st.dataframe([_row(i, mock) for i in mine], hide_index=True, width="stretch")
+    st.dataframe([{k: v for k, v in _row(i, mock).items() if k != "Team"} for i in mine], hide_index=True, width="stretch")  # every row is this team
 
     st.subheader("Review queue")
     queue = [i for i in mine if i.status == "pending"]

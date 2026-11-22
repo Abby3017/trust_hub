@@ -1,11 +1,14 @@
 """Sample data and scripted state for the recorded demo. Usage and fork numbers here are SAMPLE data, not measurements."""
+import io
 import json
 import tempfile
+import zipfile
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Literal
 
+import yaml
 from pydantic import BaseModel, Field
 
 from gate.app import build_service
@@ -99,3 +102,18 @@ def similar_upload(service: GateService, files: dict[str, bytes]) -> tuple[Manif
 def submit_upload(service: GateService, files: dict[str, bytes]) -> CheckResult:
     with _folder(files) as folder:
         return service.check(folder)
+
+
+def failed_checks(decision: Decision) -> str:
+    """Which of the four checks failed, for the review screens."""
+    return ", ".join(c.name for c in decision.checks() if c.status == "Failed") or "none"
+
+
+def tool_zip(item: StoredSubmission) -> tuple[str, bytes]:
+    """The tool as submitted: its files plus a tool.yaml rebuilt from the manifest. Returns (file name, zip bytes)."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("tool.yaml", yaml.safe_dump(item.manifest.model_dump(mode="json", exclude_defaults=True), sort_keys=False))
+        for name, text in item.files.items():
+            z.writestr(name, text)
+    return f"{item.manifest.name}-v{item.manifest.version}.zip", buffer.getvalue()

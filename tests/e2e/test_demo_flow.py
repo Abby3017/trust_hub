@@ -138,6 +138,17 @@ def test_david_uploads_the_bad_python_tool_and_sees_where_the_law_fails(page):
     assert "Chapter V" in page.inner_text("body")
 
 
+def test_priyas_bad_tool_passes_security_but_the_policy_check_catches_it(page):
+    upload(page, "5-bad-typescript-priya")
+    submit(page)
+    shot(page, "3c-priya-bad")
+    body = page.inner_text("body")
+    assert page.get_by_text("Failed", exact=True).count() == 1 and page.get_by_text("Passed", exact=True).count() >= 3
+    assert "[Policy] Writes via erp-journal-table, sql-write, which are not approved write processes" in body
+    assert "[Policy] Sends data to an AI model hosted in us; policy allows only UK or EU" in body
+    assert "[Policy] Writes to a system of record but is classed internal" in body
+
+
 def test_checking_first_links_to_the_similar_tool(page):
     pick_person(page, "david.c (project-controls)")
     upload(page, "4-good-typescript-david")
@@ -165,6 +176,14 @@ def test_manager_reviews_and_the_fork_button_is_honest(page):
     assert tile(page, "Awaiting review") == "1"
     page.get_by_role("button", name="Fork this tool").first.click()
     page.get_by_text("Forking is not implemented in this prototype").wait_for(timeout=5000)
+    assert "failed checks:" in page.get_by_role("combobox", name="Open a tool").input_value()  # the review queue says which checks failed
+    with page.expect_download() as download:
+        page.get_by_role("button", name="Download tool files (.zip)").first.click()
+    path = download.value.path()
+    assert download.value.suggested_filename == "gl-extract-cleaner-v1.0.zip"
+    import zipfile
+
+    assert sorted(zipfile.ZipFile(path).namelist()) == ["tool.yaml", "workflow.json"]  # the tool as submitted
     approved_before = int(tile(page, "Approved"))
     page.get_by_role("button", name="Approve").click()  # the first queue item is gl-extract-cleaner
     page.wait_for_function("document.body.innerText.includes('Awaiting review')")

@@ -65,9 +65,9 @@ def test_finance_data_may_only_go_to_an_ai_model_in_the_uk_or_eu():
 
 def test_project_controls_tools_may_not_write_even_when_only_the_code_shows_it():
     write = Ref(value="sql-write", location="main.py:9", layer="x")
-    assert rules(make_manifest(team="project-controls"), Facts(writes=[write])) == {"PC-01"}
+    assert rules(make_manifest(team="project-controls"), Facts(writes=[write])) == {"PC-01", "CO-02"}  # also not an approved write process
     assert rules(make_manifest(team="project-controls", writes=["oracle-erp-write"], data_class="confidential")) == {"PC-01"}
-    assert rules(make_manifest(team="analytics"), Facts(writes=[write])) == set()
+    assert rules(make_manifest(team="analytics"), Facts(writes=[write])) == {"CO-02"}  # the company rule applies, but PC-01 is only for project controls
 
 
 def test_good_uploads_pass_all_four_checks_and_name_the_policies_used(parts):
@@ -81,7 +81,7 @@ def test_the_bad_python_tool_fails_all_four_and_the_company_rule_comes_from_the_
     d = submit_upload(parts[0], package("3-bad-python-david")).decision
     assert [(c.name, c.status) for c in d.checks()] == [("Security rules", "Failed"), ("AI review", "Failed"), ("Country law", "Failed"), ("Company and team policy", "Failed")]
     by_rule = {f.rule: f for f in d.findings if f.check == "policy"}
-    assert set(by_rule) == {"PC-01", "CO-01"}
+    assert set(by_rule) == {"PC-01", "CO-01", "CO-02"}
     assert by_rule["CO-01"].triggered_by == "AI-verified code fact @ main.py:7" and by_rule["PC-01"].triggered_by is None
     assert by_rule["PC-01"].policy.source == "Project Controls Handbook, section 4 (mock)" and by_rule["PC-01"].severity is Severity.HIGH
 
@@ -118,3 +118,24 @@ def test_the_cli_lists_the_four_checks_and_no_longer_says_most_severe_first(tmp_
     for line in ["1. Security rules: Failed", "2. AI review: Failed", "3. Country law: Failed", "4. Company and team policy: Failed"]:
         assert line in out
     assert "most severe first" not in out and "Breaks Project controls team policy" in out
+
+
+def test_writes_must_go_through_an_approved_process():
+    approved = Ref(value="oracle-erp-write", location="node:Post", layer="x")
+    direct = Ref(value="sql-write", location="main.py:9", layer="x")
+    assert rules(make_manifest(team="hr", writes=["oracle-erp-write"], data_class="confidential"), Facts(writes=[approved])) == set()
+    assert rules(make_manifest(team="hr"), Facts(writes=[direct])) == {"CO-02"}  # a direct database write, whatever the team
+    assert rules(make_manifest(team="hr", writes=["some-other-api"], data_class="confidential")) == {"CO-02"}  # declared, but not an approved process
+
+
+def test_the_write_message_names_what_was_used_and_what_is_allowed():
+    [f] = evaluate_policies(make_manifest(team="hr", writes=["erp-journal-table"]), Facts(writes=[Ref(value="sql-write", location="m:1", layer="x")]), PACKS)
+    assert f.message == "Writes via erp-journal-table, sql-write, which are not approved write processes (allowed: oracle-erp-write)"
+
+
+def test_priyas_bad_tool_passes_security_and_ai_but_the_policy_check_catches_three_breaches(parts):
+    d = submit_upload(parts[0], package("5-bad-typescript-priya")).decision
+    assert [(c.name, c.status) for c in d.checks()] == [("Security rules", "Passed"), ("AI review", "Passed"), ("Country law", "Passed"), ("Company and team policy", "Failed")]
+    assert {f.rule for f in d.findings} == {"CO-02", "FIN-01", "FIN-02"}
+    assert d.tier.label == "Blocked" and d.block_reason
+    assert "3 High" in d.checks()[3].detail

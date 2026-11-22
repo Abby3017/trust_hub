@@ -175,3 +175,12 @@ def test_checking_before_pushing_links_to_the_similar_tool(demo_db, monkeypatch)
     next(b for b in at.button if (b.key or "").startswith("open-upload-")).click().run()
     assert not at.exception and "sharepoint-weekly-digest" in [s.value for s in at.subheader]
     assert "risk-register-reader" not in statuses(demo_db)  # checking first saves nothing
+
+
+def test_every_tool_page_has_a_download_button_and_the_manager_table_shows_failed_checks(demo_db):
+    at = AppTest.from_file(UI, default_timeout=60).run()
+    at.sidebar.radio[0].set_value("Manager").run()
+    assert not at.exception
+    assert any(b.proto.label.startswith("Download tool files") for b in at.get("download_button"))
+    assert "Failed checks" in at.dataframe[0].value.columns
+    assert any("Security rules" in str(v) for v in at.dataframe[0].value["Failed checks"])

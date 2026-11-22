@@ -1,0 +1,12 @@
+name: journal-auto-poster
+type: code
+language: typescript
+entrypoint: main.ts
+owner: priya.n
+team: finance
+purpose: Classifies cost lines with an AI model and drafts accrual journals for the controller to review.
+data_class: internal
+connectors: [oracle-erp-read]
+writes: [erp-journal-table]
+llm: {used: true, endpoint_region: us}
+regions: [uk, eu]
