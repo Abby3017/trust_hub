@@ -79,6 +79,7 @@ class ToolValue(BaseModel):
     duplicate_chf: float = 0
     ai_cost_chf: float = 0
     net_chf: float = 0
+    likes: int = 0  # colleagues who said it helped; counted, not priced
 
 
 class Totals(BaseModel):
@@ -94,6 +95,7 @@ class Totals(BaseModel):
     duplicate_chf: float = 0
     ai_cost_chf: float = 0
     net_chf: float = 0
+    likes: int = 0
     blocked: int = 0  # shown as counts: no price is put on an incident avoided
     secrets_caught: int = 0
 
@@ -121,14 +123,14 @@ def _weeks_since(iso: str | None, today: datetime) -> float:
     return max((today - datetime.fromisoformat(iso)).total_seconds() / (7 * 86400), 0)
 
 
-def _tool(item: StoredSubmission, a: Assumptions, usage: Usage, approved_at: str | None, ai_cost_usd: float, today: datetime) -> ToolValue:
+def _tool(item: StoredSubmission, a: Assumptions, usage: Usage, approved_at: str | None, ai_cost_usd: float, today: datetime, likes: int = 0) -> ToolValue:
     m, v = item.manifest, item.manifest.value
     live = item.status == "approved"
     minutes, review_chf = review_saving(item, a)
     reuse = item.status != "approved" and any(c.verdict == "same-job" and c.recommendation == "reuse" for c in item.decision.compare)
     rate = v.hourly_rate_chf if v else a.rate("builder")
     duplicate_chf = a.duplicate_build_hours * rate if reuse else 0
-    t = ToolValue(id=item.id, name=m.name, team=m.team, owner=m.owner, status=item.status, claimed=v is not None, runs_30d=usage.runs_30d, review_minutes_saved=minutes, review_saved_chf=review_chf, duplicate_flagged=reuse, duplicate_chf=duplicate_chf, ai_cost_chf=ai_cost_usd * a.usd_to_chf)
+    t = ToolValue(id=item.id, name=m.name, team=m.team, owner=m.owner, status=item.status, claimed=v is not None, runs_30d=usage.runs_30d, review_minutes_saved=minutes, review_saved_chf=review_chf, duplicate_flagged=reuse, duplicate_chf=duplicate_chf, ai_cost_chf=ai_cost_usd * a.usd_to_chf, likes=likes)
     if v:
         weekly = v.hours_saved_per_week * v.users
         t.hours_per_week_per_user, t.users, t.rate_chf = v.hours_saved_per_week, v.users, v.hourly_rate_chf
@@ -156,16 +158,17 @@ def _sum(tools: list[ToolValue], items: dict[str, StoredSubmission]) -> Totals:
         t.duplicate_chf += x.duplicate_chf
         t.ai_cost_chf += x.ai_cost_chf
         t.net_chf += x.net_chf
+        t.likes += x.likes
         t.blocked += item.decision.block_reason is not None
         t.secrets_caught += any(f.rule == SECRET_RULE for f in item.decision.findings)
     return t
 
 
-def build_report(items: list[StoredSubmission], a: Assumptions, usage: dict[str, Usage] | None = None, approved_at: dict[str, str] | None = None, ai_cost_usd: dict[str, float] | None = None, today: datetime | None = None) -> ValueReport:
+def build_report(items: list[StoredSubmission], a: Assumptions, usage: dict[str, Usage] | None = None, approved_at: dict[str, str] | None = None, ai_cost_usd: dict[str, float] | None = None, today: datetime | None = None, likes: dict[str, int] | None = None) -> ValueReport:
     """Pure: everything it needs is passed in, so the same inputs always give the same numbers."""
     today = today or datetime.now(timezone.utc)
-    usage, approved_at, ai_cost_usd = usage or {}, approved_at or {}, ai_cost_usd or {}
-    tools = [_tool(i, a, usage.get(i.manifest.name, Usage()), approved_at.get(i.id), ai_cost_usd.get(i.id, 0.0), today) for i in items]
+    usage, approved_at, ai_cost_usd, likes = usage or {}, approved_at or {}, ai_cost_usd or {}, likes or {}
+    tools = [_tool(i, a, usage.get(i.manifest.name, Usage()), approved_at.get(i.id), ai_cost_usd.get(i.id, 0.0), today, likes.get(i.id, 0)) for i in items]
     by_id = {i.id: i for i in items}
     teams = sorted({t.team for t in tools})
     return ValueReport(tools=tools, total=_sum(tools, by_id), by_team={team: _sum([t for t in tools if t.team == team], by_id) for team in teams}, assumptions=a)
@@ -191,7 +194,7 @@ def project(report: ValueReport, tools_per_month: int) -> Projection:
     return Projection(tools_per_month=tools_per_month, tools_in_a_year=n, approval_rate=approval, average_yearly_chf_per_live_tool=yearly, average_review_chf_per_tool=review, run_rate_chf=n * (approval * yearly + review))
 
 
-CSV_COLUMNS = ["name", "team", "owner", "status", "claimed", "hours_per_week_per_user", "users", "rate_chf", "yearly_chf", "weeks_live", "hours_to_date", "builder_chf_to_date", "runs_30d", "review_minutes_saved", "review_saved_chf", "duplicate_flagged", "duplicate_chf", "ai_cost_chf", "net_chf"]
+CSV_COLUMNS = ["name", "team", "owner", "status", "claimed", "hours_per_week_per_user", "users", "rate_chf", "yearly_chf", "weeks_live", "hours_to_date", "builder_chf_to_date", "runs_30d", "review_minutes_saved", "review_saved_chf", "duplicate_flagged", "duplicate_chf", "ai_cost_chf", "net_chf", "likes"]
 
 
 def tools_csv(report: ValueReport) -> str:

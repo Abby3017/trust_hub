@@ -238,3 +238,24 @@ def test_manager_reviews_and_the_fork_button_is_honest(page):
     page.wait_for_timeout(1500)
     assert tile(page, "Awaiting review") == "0" and int(tile(page, "Approved")) == approved_before + 1
     shot(page, "7-manager-after-approve")
+
+
+def test_a_colleague_likes_a_tool_and_everyone_sees_the_short_value(page):
+    pick_person(page, "lena.h")  # hr: not the owner of gl-cleaner, has not liked it
+    page.get_by_role("tab", name="Team value").click()
+    page.get_by_text("My team (hr)").wait_for(timeout=10000)
+    assert tile(page, "Likes") != "" and "Review time saved" not in page.inner_text("body").split("My team (hr)")[1].split("Live tools, most liked first")[0]
+    shot(page, "10-team-value")
+    page.get_by_role("tab", name="Catalogue").click()
+    page.get_by_role("combobox", name="Open a tool").click()
+    page.get_by_role("option", name="gl-cleaner").first.click()
+    page.get_by_text("Worth so far").locator("visible=true").first.wait_for(timeout=10000)
+    page.get_by_role("button", name="Like this tool").click()
+    page.get_by_role("button", name="Remove my like").wait_for(timeout=10000)
+    assert "lena.h" in page.inner_text("body")  # shown among who likes it
+    shot(page, "11-liked")
+    page.get_by_text("Manager", exact=True).click()
+    page.wait_for_timeout(1500)
+    page.get_by_role("tab", name="Value").click()
+    page.get_by_text("Likes from colleagues").first.wait_for(timeout=10000)
+    assert tile(page, "Likes from colleagues") == "17"  # 16 scripted + the one just given

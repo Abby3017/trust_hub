@@ -21,6 +21,14 @@ from gate.value import Usage
 
 DEMO_APPROVED = ["s4-timesheet-anomaly", "s7-board-pack-summariser"]  # reviewed and approved in the scripted state
 DEMO_REJECTED = ["s5-cost-report-emailer"]  # blocked, then rejected
+# SAMPLE: colleagues who like each seed tool after a reset, so the demo shows likes. Real likes come from the Like button.
+DEMO_LIKES = {
+    "gl-cleaner": ["omar.k", "aiko.t", "ravi.p", "sofia.l", "priya.n"],
+    "vendor-payment-ageing": ["omar.k", "sofia.l", "lena.h"],
+    "board-brief-writer": ["priya.n", "david.c"],
+    "timesheet-hours-checker": ["lena.h", "maria.s"],
+    "sharepoint-weekly-digest": ["david.c", "aiko.t", "maria.s", "sofia.l"],
+}
 SEVERITY_ORDER = ["Blocker", "High", "Medium", "Low", "Info"]
 
 
@@ -82,6 +90,10 @@ def reset_demo(data_dir: Path, db_path: Path) -> dict[str, str]:
         service.review(checked[name].id, "approved", "demo.setup", "scripted demo state")
     for name in DEMO_REJECTED:
         service.review(checked[name].id, "rejected", "demo.setup", "scripted demo state")
+    ids = {i.manifest.name: i.id for i in store.catalogue()}
+    for tool, people in DEMO_LIKES.items():
+        for person in people:
+            service.like(ids[tool], person)
     return {item.manifest.name: display_status(item) for item in store.all()}
 
 

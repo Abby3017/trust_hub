@@ -19,6 +19,12 @@ CREATE TABLE IF NOT EXISTS agent_calls (
     ts TEXT NOT NULL,
     data TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS likes (
+    tool_id TEXT NOT NULL,
+    person TEXT NOT NULL,
+    ts TEXT NOT NULL,
+    PRIMARY KEY (tool_id, person)
+);
 CREATE TABLE IF NOT EXISTS events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     ts TEXT NOT NULL,

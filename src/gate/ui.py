@@ -191,7 +191,7 @@ def _audit_box(item: StoredSubmission) -> None:
         st.link_button("Open this trace in Langfuse", link)
 
 
-def _evidence(item: StoredSubmission, mock: MockActivity, key: str, links: bool = True) -> None:
+def _evidence(item: StoredSubmission, mock: MockActivity, key: str, links: bool = True, service=None, who: str | None = None) -> None:
     m, d = item.manifest, item.decision
     st.subheader(m.name)
     headline = _status(item) + ("" if d.summary() == display_status(item) else f" **{d.summary()}**")
@@ -221,6 +221,8 @@ def _evidence(item: StoredSubmission, mock: MockActivity, key: str, links: bool 
         st.markdown(f"##### Forks: {len(a.forks)} ({SAMPLE})")
         for fork in a.forks:
             st.markdown(f"- **{fork.by}** ({fork.team}): {fork.note}. _{fork.status}_")
+        if service and who and item.status == "approved":
+            _value_card(item, service, who, key, mock)
         file_name, data = tool_zip(item)
         st.download_button("Download tool files (.zip)", data, file_name=file_name, mime="application/zip", key=f"download-{key}-{item.id}")
         if st.button("Fork this tool", key=f"fork-{key}-{item.id}"):
@@ -243,19 +245,64 @@ def _builder_view(who: str, items: list[StoredSubmission], service, store, mock:
     for column, (label, value) in zip(st.columns(5), [("Tools I built", len(mine)), ("Approved", sum(display_status(i) == "Approved" for i in mine)), ("In review or blocked", sum(display_status(i) in ("In review", "Blocked") for i in mine)), (f"Runs, 30 days ({SAMPLE})", runs), (f"Forks ({SAMPLE})", forks)]):
         column.metric(label, value)
 
-    tabs = st.tabs(["My tools", "Catalogue", "Upload a tool"])
+    tabs = st.tabs(["My tools", "Catalogue", "Team value", "Upload a tool"])
     with tabs[0]:
         st.dataframe([_row(i, mock) for i in mine], hide_index=True, width="stretch")
         if chosen := _pick(mine, "mine"):
-            _evidence(chosen, mock, "mine")
+            _evidence(chosen, mock, "mine", service=service, who=who)
     with tabs[1]:
         st.caption("Approved tools anyone in Northwind can use. See who built them, who uses them and who has improved them.")
         approved = [i for i in items if display_status(i) == "Approved"]
         st.dataframe([_row(i, mock) for i in approved], hide_index=True, width="stretch")
         if chosen := _pick(approved, "catalogue"):
-            _evidence(chosen, mock, "catalogue")
+            _evidence(chosen, mock, "catalogue", service=service, who=who)
     with tabs[2]:
+        _team_value(who, service, mock)
+    with tabs[3]:
         _upload_tab(who, service, store, mock)
+
+
+def _value_card(item: StoredSubmission, service, who: str, key: str, mock: MockActivity) -> None:
+    """The short version of a live tool's value that every builder may see: time and CHF saved so far, and who likes it. The detail (review time, AI cost, rates, net) is the manager's."""
+    tool = next((t for t in service.value(usage_from(mock)).tools if t.id == item.id), None)
+    if tool is None:  # the demo was reset while this page was open: show nothing rather than crash
+        return
+    likers = service.liked_by(item.id)
+    st.markdown("##### Value")
+    if tool.claimed:
+        left, right = st.columns(2)
+        left.metric("Time saved so far", f"{tool.hours_to_date:,.0f} h")
+        right.metric("Worth so far", _chf(tool.builder_chf_to_date))
+        st.caption(f"As claimed by its builder: about {_chf(tool.yearly_chf)} a year at today's use. Not checked yet.")
+    else:
+        st.caption("Its builder has not said what it saves.")
+    st.metric("Likes", len(likers))
+    if likers:
+        st.caption("Liked by " + ", ".join(likers))
+    if who == item.manifest.owner:
+        st.caption("This is your tool, so you cannot like it. Your colleagues can.")
+    elif st.button("Remove my like" if who in likers else "Like this tool", key=f"like-{key}-{item.id}"):
+        try:
+            service.unlike(item.id, who) if who in likers else service.like(item.id, who)
+        except GateError as exc:
+            st.error(str(exc))
+        else:
+            st.rerun()
+
+
+def _team_value(who: str, service, mock: MockActivity) -> None:
+    """The headline numbers for my team and for the company, and the most liked tools. No review times, rates or AI cost: those are the manager's."""
+    r = service.value(usage_from(mock))
+    team = mock.people[who].team
+    st.caption("What the live tools have saved so far, as claimed by their builders, and how much colleagues like them. Usage history is sample data. The detailed figures (review time saved, rates, AI cost, net value) are on the manager's Value tab.")
+    for label, t in ((f"My team ({team})", r.by_team.get(team)), ("The whole company", r.total)):
+        st.markdown(f"##### {label}")
+        t = t or r.total.model_copy(update={k: 0 for k in ("tools_live", "hours_saved_to_date", "builder_chf_to_date", "likes")})
+        for column, (name, value) in zip(st.columns(4), [("Live tools", t.tools_live), ("Time saved so far", f"{t.hours_saved_to_date:,.0f} h"), ("Worth so far (claimed)", _chf(t.builder_chf_to_date)), ("Likes", t.likes)]):
+            column.metric(name, value)
+    st.markdown("##### Live tools, most liked first")
+    live = sorted((t for t in r.tools if t.status == "approved"), key=lambda t: (-t.likes, -t.builder_chf_to_date))
+    st.dataframe([{"Tool": t.name, "Team": t.team, "Owner": t.owner, "Time saved so far (h)": round(t.hours_to_date) if t.claimed else None, "Worth so far (CHF)": round(t.builder_chf_to_date) if t.claimed else None, "Likes": t.likes, "My team": "yes" if t.team == team else ""} for t in live], hide_index=True, width="stretch")
 
 
 def _upload_tab(who: str, service, store, mock: MockActivity) -> None:
@@ -349,14 +396,14 @@ def _value_tab(service, mock: MockActivity) -> None:
         ("Net value", _chf(t.net_chf), f"after {_chf(t.ai_cost_chf)} of AI cost"),
     ]):
         column.metric(label, value, hint, delta_color="off")
-    for column, (label, value) in zip(st.columns(4), [("Tools checked", t.tools_checked), ("Live", t.tools_live), ("Blocked by the gate", t.blocked), ("Secrets caught", t.secrets_caught)]):
+    for column, (label, value) in zip(st.columns(5), [("Tools checked", t.tools_checked), ("Live", t.tools_live), ("Likes from colleagues", t.likes), ("Blocked by the gate", t.blocked), ("Secrets caught", t.secrets_caught)]):
         column.metric(label, value)
-    st.caption(f"Yearly run-rate of the live tools, as claimed: **{_chf(t.yearly_run_rate_chf)}**. Blocked tools and secrets caught are counted, not priced.")
+    st.caption(f"Yearly run-rate of the live tools, as claimed: **{_chf(t.yearly_run_rate_chf)}**. Likes, blocked tools and secrets caught are counted, not priced (the likes after a demo reset are scripted sample data; new ones come from the Like button). Builders and their teams see a short version of this (time saved, CHF so far, likes) on their own tab.")
 
     st.subheader("By team")
-    st.dataframe([{"Team": team, "Live tools": x.tools_live, "Hours saved by users": round(x.hours_saved_to_date), "Saved by users (CHF)": round(x.builder_chf_to_date), "Review time saved (h)": round(x.review_hours_saved, 1), "Review saved (CHF)": round(x.review_chf_saved), "Net (CHF)": round(x.net_chf)} for team, x in r.by_team.items()], hide_index=True, width="stretch")
+    st.dataframe([{"Team": team, "Live tools": x.tools_live, "Hours saved by users": round(x.hours_saved_to_date), "Saved by users (CHF)": round(x.builder_chf_to_date), "Review time saved (h)": round(x.review_hours_saved, 1), "Review saved (CHF)": round(x.review_chf_saved), "Net (CHF)": round(x.net_chf), "Likes": x.likes} for team, x in r.by_team.items()], hide_index=True, width="stretch")
     st.subheader("By tool")
-    st.dataframe([{"Tool": x.name, "Team": x.team, "Status": x.status.capitalize(), "Claim": f"{x.hours_per_week_per_user:g} h/week × {x.users} people × CHF {x.rate_chf:g}" if x.claimed else "no claim", "Runs, last 30 days (sample)": x.runs_30d or None, "Run-rate (CHF/year)": round(x.yearly_chf) if x.status == "approved" else None, "Saved by users to date (CHF)": round(x.builder_chf_to_date), "Review saved (CHF)": round(x.review_saved_chf), "Net (CHF)": round(x.net_chf)} for x in sorted(r.tools, key=lambda x: -x.net_chf)], hide_index=True, width="stretch")
+    st.dataframe([{"Tool": x.name, "Team": x.team, "Status": x.status.capitalize(), "Claim": f"{x.hours_per_week_per_user:g} h/week × {x.users} people × CHF {x.rate_chf:g}" if x.claimed else "no claim", "Runs, last 30 days (sample)": x.runs_30d or None, "Run-rate (CHF/year)": round(x.yearly_chf) if x.status == "approved" else None, "Saved by users to date (CHF)": round(x.builder_chf_to_date), "Review saved (CHF)": round(x.review_saved_chf), "Net (CHF)": round(x.net_chf), "Likes": x.likes} for x in sorted(r.tools, key=lambda x: -x.net_chf)], hide_index=True, width="stretch")
     st.download_button("Download the table (.csv)", tools_csv(r), file_name="gate-value.csv", mime="text/csv")
 
     st.subheader("What if more people push tools?")

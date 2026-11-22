@@ -70,10 +70,11 @@ def _print_value(report, csv_path: str | None, per_month: int | None) -> None:
     print(f"  Duplicate builds flagged: {t.duplicates_flagged} = {chf(t.duplicate_chf)} (estimate)")
     print(f"  AI cost:                 {chf(t.ai_cost_chf)}")
     print(f"  Net value:               {chf(t.net_chf)}")
+    print(f"  Likes from colleagues:   {t.likes} (counted, not priced)")
     print(f"  Counted, not priced:     {t.blocked} blocked, {t.secrets_caught} with a secret caught")
     print("By team:")
     for team, x in report.by_team.items():
-        print(f"  - {team}: live {x.tools_live}, users saved {x.hours_saved_to_date:,.0f} h ({chf(x.builder_chf_to_date)}), review saved {x.review_hours_saved:,.0f} h ({chf(x.review_chf_saved)}), net {chf(x.net_chf)}")
+        print(f"  - {team}: live {x.tools_live}, users saved {x.hours_saved_to_date:,.0f} h ({chf(x.builder_chf_to_date)}), review saved {x.review_hours_saved:,.0f} h ({chf(x.review_chf_saved)}), net {chf(x.net_chf)}, likes {x.likes}")
     if per_month:
         p = project(report, per_month)
         print(f"What if {per_month} tools are submitted every month: {chf(p.run_rate_chf)} a year after 12 months ({p.tools_in_a_year} tools, {p.approval_rate:.0%} approved; a what-if, not a forecast)")
@@ -181,6 +182,10 @@ def _parser() -> argparse.ArgumentParser:
     ev = sub.add_parser("eval", help="grade every submission against labels.json and write a report")
     ev.add_argument("--out", type=Path, default=Path("eval_report.md"))
     ev.add_argument("--trace", nargs="?", const="", metavar="RUN_NAME", help="also record this eval as a named Langfuse run (default name: model-promptversion-date)")
+    like = sub.add_parser("like", help="a colleague likes an approved tool (--undo takes it back)")
+    like.add_argument("id")
+    like.add_argument("--by", required=True)
+    like.add_argument("--undo", action="store_true")
     sub.add_parser("sync-prompt", help="push the four AI prompts (review, compare, fix, audit) to Langfuse as new versions, each labelled with its version")
 
     reset = sub.add_parser("demo-reset", help="rebuild the demo database (default demo.db) in its scripted state")
@@ -229,6 +234,9 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "severity":
             decision = service.set_severity(args.id, args.finding, Severity[args.level.upper()], args.by, args.reason)
             print(f"{args.id} {args.finding} -> {args.level}. Decision is now: {decision.tier.label}")
+        elif args.command == "like":
+            n = service.unlike(args.id, args.by) if args.undo else service.like(args.id, args.by)
+            print(f"{args.id} now has {n} like(s)")
         elif args.command == "review":
             service.review(args.id, args.outcome, args.by, args.comment)
             print(f"{args.id}: {args.outcome}")

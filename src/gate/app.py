@@ -13,6 +13,7 @@ from gate.analyzers.skill import SkillScanner
 from gate.analyzers.workflow import WorkflowWalker
 from gate.audit import AuditLog
 from gate.db import connect
+from gate.likes import LikeStore
 from gate.pipeline import AnalysisPipeline
 from gate.policy import load_policy
 from gate.regions import load_packs
@@ -36,4 +37,4 @@ def build_service(data_dir: Path, db_path: str, ai_review: bool = True, reviewer
         log = AgentLog(conn)
         runner = (agent_runner or make_runner(data_dir, offline=True)).with_log(log)
         suite = AgentSuite(runner, log, CompareAgent(runner), AdviceAgent(runner), AuditAgent(runner, log))
-    return GateService(pipeline, DEFAULT_RULES, policy, load_packs(data_dir), load_policies(data_dir), store, audit, SimilarityFinder(), ai, suite, load_assumptions(data_dir) if (data_dir / "value_assumptions.json").exists() else None), store, audit
+    return GateService(pipeline, DEFAULT_RULES, policy, load_packs(data_dir), load_policies(data_dir), store, audit, SimilarityFinder(), ai, suite, load_assumptions(data_dir) if (data_dir / "value_assumptions.json").exists() else None, LikeStore(conn)), store, audit

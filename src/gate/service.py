@@ -14,6 +14,7 @@ from gate.audit import AuditLog
 from gate.errors import GateError, ReviewError
 from gate.llm_review import PROMPT_VERSION, build_messages
 from gate.intake import load_submission
+from gate.likes import LikeStore
 from gate.models import Decision, Finding, LayerStat, Manifest, Severity, SimilarTool, SimilarVerdict, Submission
 from gate import tracing
 from gate.observability import bound, emit
@@ -53,7 +54,7 @@ def _number(findings: list[Finding]) -> list[Finding]:
 class GateService:
     """Submit -> analyse -> decide -> record; then a human ranks the findings and approves or rejects."""
 
-    def __init__(self, pipeline: AnalysisPipeline, rules: RuleSet, policy: Policy, packs: dict[str, RegionPack], policies: dict[str, PolicyPack], store: SubmissionStore, audit: AuditLog, similarity: SimilarityFinder, ai: AiReview | None = None, agents: AgentSuite | None = None, assumptions: Assumptions | None = None) -> None:
+    def __init__(self, pipeline: AnalysisPipeline, rules: RuleSet, policy: Policy, packs: dict[str, RegionPack], policies: dict[str, PolicyPack], store: SubmissionStore, audit: AuditLog, similarity: SimilarityFinder, ai: AiReview | None = None, agents: AgentSuite | None = None, assumptions: Assumptions | None = None, likes: LikeStore | None = None) -> None:
         self._pipeline = pipeline
         self._rules = rules
         self._policy = policy
@@ -65,6 +66,7 @@ class GateService:
         self._ai = ai
         self._agents = agents
         self._assumptions = assumptions
+        self._likes = likes
 
     def similar(self, folder: Path) -> tuple[Manifest, list[SimilarTool]]:
         """Pre-push check: what is already in the catalogue? Records nothing; the builder decides what to do."""
@@ -199,7 +201,34 @@ class GateService:
         items = self._store.all()
         approved_at = {e["submission_id"]: e["ts"] for e in self._audit.events() if e["event"] == "reviewed" and e["payload"].get("outcome") == "approved"}
         costs = {i.id: sum(c.cost_usd or 0 for c in self._agents.log.calls(i.id)) for i in items} if self._agents else {}
-        return build_report(items, self._assumptions, usage, approved_at, costs)
+        return build_report(items, self._assumptions, usage, approved_at, costs, likes=self._likes.counts() if self._likes else None)
+
+    def like(self, sid: str, person: str) -> int:
+        """A colleague says this tool helped. Only approved tools, only people on the roster, and never your own tool. Returns the new count."""
+        item, likes = self._store.get(sid), self._need_likes()
+        if item.status != "approved":
+            raise GateError(f"{item.manifest.name} is not approved yet, so it cannot be liked")
+        if person not in self._policy.people:
+            raise GateError(f"{person} is not in the org roster")
+        if person == item.manifest.owner:
+            raise GateError("you cannot like your own tool")
+        if likes.add(sid, person):
+            self._audit.record(sid, "liked", {"tool": item.manifest.name, "by": person})
+        return len(likes.by(sid))
+
+    def unlike(self, sid: str, person: str) -> int:
+        item, likes = self._store.get(sid), self._need_likes()
+        if likes.remove(sid, person):
+            self._audit.record(sid, "unliked", {"tool": item.manifest.name, "by": person})
+        return len(likes.by(sid))
+
+    def liked_by(self, sid: str) -> list[str]:
+        return self._need_likes().by(sid)
+
+    def _need_likes(self) -> LikeStore:
+        if self._likes is None:
+            raise GateError("likes are not set up")
+        return self._likes
 
     def advise(self, sid: str) -> FixAdvice:
         """Ask the fix agent how to fix this tool's problems. Guidance for the person; it changes nothing."""

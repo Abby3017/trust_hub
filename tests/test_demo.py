@@ -64,7 +64,7 @@ def test_finding_counts_read_in_severity_order(parts):
 def test_builder_view_opens_with_that_persons_tools(demo_db):
     at = AppTest.from_file(UI, default_timeout=60).run()
     assert not at.exception and at.header[0].value.startswith("My tools: ")
-    assert {t.label for t in at.tabs} == {"My tools", "Catalogue", "Upload a tool"}
+    assert {t.label for t in at.tabs} == {"My tools", "Catalogue", "Team value", "Upload a tool"}
 
 
 def test_sample_numbers_are_labelled_as_sample_data(demo_db):
@@ -216,3 +216,44 @@ def test_a_clean_tool_has_no_fix_box(demo_db, monkeypatch):
     at = upload_app(monkeypatch, "1-good-skill-priya", "priya.n")
     press(at, "2. Submit")
     assert not at.exception and not any(m.value == "##### How to fix (AI)" for m in at.markdown)
+
+
+def open_catalogue_tool(at, name):
+    pick = at.selectbox(key="pick-catalogue")
+    pick.select_index(next(n for n, o in enumerate(pick.options) if o.startswith(name))).run()
+
+
+def test_a_colleague_likes_a_catalogue_tool_and_takes_it_back(demo_db):
+    at = AppTest.from_file(UI, default_timeout=60).run()
+    at.sidebar.selectbox[0].set_value("lena.h").run()  # hr; gl-cleaner is maria.s's (analytics) and lena has not liked it
+    open_catalogue_tool(at, "gl-cleaner")
+    like = next(b for b in at.button if (b.key or "").startswith("like-catalogue-"))
+    tool_id = like.key.removeprefix("like-catalogue-")
+    assert like.label == "Like this tool" and "lena.h" not in build_service(DATA, str(demo_db))[0].liked_by(tool_id)
+    like.click().run()
+    assert not at.exception and "lena.h" in build_service(DATA, str(demo_db))[0].liked_by(tool_id)
+    undo = next(b for b in at.button if b.key == like.key)
+    assert undo.label == "Remove my like"
+    undo.click().run()
+    assert "lena.h" not in build_service(DATA, str(demo_db))[0].liked_by(tool_id)
+
+
+def test_you_see_no_like_button_on_your_own_tool(demo_db):
+    at = AppTest.from_file(UI, default_timeout=60).run()
+    at.sidebar.selectbox[0].set_value("maria.s").run()
+    open_catalogue_tool(at, "gl-cleaner")
+    assert not [b for b in at.button if (b.key or "").startswith("like-catalogue-")]
+    assert any("cannot like it" in c.value for c in at.caption)
+
+
+def test_every_builder_sees_a_short_value_but_not_the_manager_detail(demo_db):
+    at = AppTest.from_file(UI, default_timeout=60).run()
+    labels = {m.label for m in at.metric}
+    assert {"Live tools", "Time saved so far", "Worth so far (claimed)", "Likes"} <= labels  # team value tab
+    assert not labels & {"Review time saved", "Net value", "Duplicate builds flagged"}  # manager's detail
+
+
+def test_the_managers_value_tab_counts_likes(demo_db):
+    at = AppTest.from_file(UI, default_timeout=60).run()
+    at.sidebar.radio[0].set_value("Manager").run()
+    assert not at.exception and {m.label: m.value for m in at.metric}["Likes from colleagues"] == "16"
