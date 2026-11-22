@@ -113,7 +113,7 @@ def test_the_checks_are_in_the_audit_event(parts):
 
 
 def test_the_cli_lists_the_four_checks_and_no_longer_says_most_severe_first(tmp_path, capsys):
-    main(["--data", str(DATA), "--db", ":memory:", "--log-file", str(tmp_path / "g.log"), "check", str(UPLOADS / "3-bad-python-david")])
+    main(["--data", str(DATA), "--db", ":memory:", "--log-file", str(tmp_path / "g.log"), "--offline", "check", str(UPLOADS / "3-bad-python-david")])
     out = capsys.readouterr().out
     for line in ["1. Security rules: Failed", "2. AI review: Failed", "3. Country law: Failed", "4. Company and team policy: Failed"]:
         assert line in out

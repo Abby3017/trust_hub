@@ -7,10 +7,10 @@ from pathlib import Path
 import streamlit as st
 
 from gate.app import build_service
-from gate.demo import MockActivity, display_status, failed_checks, finding_counts, load_mock, preview_upload, reset_demo, similar_upload, submit_upload, tool_zip
+from gate.demo import MockActivity, compare_upload, display_status, failed_checks, finding_counts, load_mock, preview_upload, reset_demo, submit_upload, tool_zip
 from gate.errors import GateError
 from gate.llm_review import make_reviewer
-from gate.models import Finding, Severity, SimilarTool
+from gate.models import Finding, Severity, SimilarTool, SimilarVerdict
 from gate.store import StoredSubmission
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -118,6 +118,25 @@ def _similar_list(similar: list[SimilarTool], key: str, links: bool = True) -> N
             _tool_dialog(s.id)
 
 
+VERDICT_COLOUR = {"same-job": "orange", "partial-overlap": "blue", "different": "gray"}
+VERDICT_TEXT = {"same-job": "Same job", "partial-overlap": "Partial overlap", "different": "Different job"}
+ACTION_TEXT = {"reuse": "Reuse it", "extend": "Extend it", "separate": "Publish separately"}
+
+
+def _compare_box(verdicts: list[SimilarVerdict]) -> None:
+    """The compare agent's read of the similar tools. Advisory: it only helps the person decide."""
+    st.markdown("##### AI comparison (advisory)")
+    for v in verdicts:
+        with st.expander(f"{v.name}: {VERDICT_TEXT[v.verdict]} → {ACTION_TEXT[v.recommendation]}"):
+            st.markdown(f":{VERDICT_COLOUR[v.verdict]}-badge[{VERDICT_TEXT[v.verdict]}] **{ACTION_TEXT[v.recommendation]}**")
+            if v.same:
+                st.markdown("**The same:** " + "; ".join(v.same))
+            if v.differences:
+                st.markdown("**Different:** " + "; ".join(v.differences))
+            if v.how_to_reuse:
+                st.markdown(f"**What to do:** {v.how_to_reuse}")
+
+
 def _evidence(item: StoredSubmission, mock: MockActivity, key: str, links: bool = True) -> None:
     m, d = item.manifest, item.decision
     st.subheader(m.name)
@@ -135,6 +154,8 @@ def _evidence(item: StoredSubmission, mock: MockActivity, key: str, links: bool 
         if d.similar:
             st.markdown("##### Similar tools already in the catalogue (advisory)")
             _similar_list(d.similar, key, links)
+        if d.compare:
+            _compare_box(d.compare)
     with right:
         a = mock.of(m.name)
         st.markdown(f"##### Usage ({SAMPLE})")
@@ -207,11 +228,14 @@ def _upload_actions(who: str, service, files: dict[str, bytes], round_: int) -> 
         return
     check, submit = st.columns(2)
     if check.button("1. Check for similar tools first", width="stretch"):
-        st.session_state["checked"] = (manifest.name, similar_upload(service, files)[1])  # kept, so the Open links still exist on the next rerun
+        _, found, verdicts = compare_upload(service, files)
+        st.session_state["checked"] = (manifest.name, found, verdicts)  # kept, so the Open links still exist on the next rerun
     if (checked := st.session_state.get("checked")) and checked[0] == manifest.name:
         if checked[1]:
             st.warning("Something like this already exists. Open it to take a look, then reuse it or say how yours differs.")
             _similar_list(checked[1], "upload")
+            if checked[2]:
+                _compare_box(checked[2])
         else:
             st.success("Nothing similar in the catalogue. Go ahead and push.")
     if submit.button("2. Submit to the gate", type="primary", width="stretch"):

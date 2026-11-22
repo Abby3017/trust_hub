@@ -1,5 +1,9 @@
 from pathlib import Path
 
+from gate.agents.compare import CompareAgent
+from gate.agents.log import AgentLog
+from gate.agents.runner import AgentRunner, make_runner
+from gate.agents.suite import AgentSuite
 from gate.ai_review import AiReview, MockAiReviewer, Reviewer
 from gate.analyzers.code import MockCodeScanner
 from gate.analyzers.secrets import MockSecretScanner
@@ -17,11 +21,16 @@ from gate.similarity import SimilarityFinder
 from gate.store import SubmissionStore
 
 
-def build_service(data_dir: Path, db_path: str, ai_review: bool = True, reviewer: Reviewer | None = None) -> tuple[GateService, SubmissionStore, AuditLog]:
+def build_service(data_dir: Path, db_path: str, ai_review: bool = True, reviewer: Reviewer | None = None, agents: bool = True, agent_runner: AgentRunner | None = None) -> tuple[GateService, SubmissionStore, AuditLog]:
     """Composition root: the only place that knows which concrete parts are plugged in."""
     policy = load_policy(data_dir)
     conn = connect(db_path)
     store, audit = SubmissionStore(conn), AuditLog(conn)
     pipeline = AnalysisPipeline([MockSecretScanner(), MockCodeScanner(policy), WorkflowWalker(policy), SkillScanner(policy)])
     ai = AiReview(reviewer or MockAiReviewer.from_file(data_dir / "mock_ai_review.json")) if ai_review else None
-    return GateService(pipeline, DEFAULT_RULES, policy, load_packs(data_dir), load_policies(data_dir), store, audit, SimilarityFinder(), ai), store, audit
+    suite = None
+    if agents:  # the advisory AI agents: offline (cache, else mock) unless a live runner is passed in
+        log = AgentLog(conn)
+        runner = (agent_runner or make_runner(data_dir, offline=True)).with_log(log)
+        suite = AgentSuite(runner, log, CompareAgent(runner))
+    return GateService(pipeline, DEFAULT_RULES, policy, load_packs(data_dir), load_policies(data_dir), store, audit, SimilarityFinder(), ai, suite), store, audit

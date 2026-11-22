@@ -6,11 +6,12 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+from gate.agents.suite import AgentSuite
 from gate.ai_review import AiReview
 from gate.audit import AuditLog
 from gate.errors import ReviewError
 from gate.intake import load_submission
-from gate.models import Decision, Finding, LayerStat, Manifest, Severity, SimilarTool, Submission
+from gate.models import Decision, Finding, LayerStat, Manifest, Severity, SimilarTool, SimilarVerdict, Submission
 from gate import tracing
 from gate.observability import bound, emit
 from gate.overrides import overrides_from
@@ -48,7 +49,7 @@ def _number(findings: list[Finding]) -> list[Finding]:
 class GateService:
     """Submit -> analyse -> decide -> record; then a human ranks the findings and approves or rejects."""
 
-    def __init__(self, pipeline: AnalysisPipeline, rules: RuleSet, policy: Policy, packs: dict[str, RegionPack], policies: dict[str, PolicyPack], store: SubmissionStore, audit: AuditLog, similarity: SimilarityFinder, ai: AiReview | None = None) -> None:
+    def __init__(self, pipeline: AnalysisPipeline, rules: RuleSet, policy: Policy, packs: dict[str, RegionPack], policies: dict[str, PolicyPack], store: SubmissionStore, audit: AuditLog, similarity: SimilarityFinder, ai: AiReview | None = None, agents: AgentSuite | None = None) -> None:
         self._pipeline = pipeline
         self._rules = rules
         self._policy = policy
@@ -58,6 +59,7 @@ class GateService:
         self._audit = audit
         self._similarity = similarity
         self._ai = ai
+        self._agents = agents
 
     def similar(self, folder: Path) -> tuple[Manifest, list[SimilarTool]]:
         """Pre-push check: what is already in the catalogue? Records nothing; the builder decides what to do."""
@@ -65,6 +67,13 @@ class GateService:
         found = self._similarity.find(sub, self._store.catalogue())
         emit("similar_checked", tool=sub.manifest.name, matches=[{"id": s.id, "level": s.level, "score": s.score} for s in found])
         return sub.manifest, found
+
+    def compare(self, folder: Path) -> tuple[Manifest, list[SimilarTool], list[SimilarVerdict]]:
+        """Pre-push: the similar tools, and the compare agent's read of up to 10 of them. Saves no submission."""
+        sub = load_submission(folder)
+        catalogue = self._store.catalogue()
+        verdicts = self._agents.compare.run(sub, self._similarity.candidates(sub, catalogue), "precheck")[0] if self._agents else []
+        return sub.manifest, self._similarity.find(sub, catalogue), verdicts
 
     def seed(self, folder: Path, reviewer: str = "seed") -> list[CheckResult]:
         """Load a folder of tools into the catalogue, approving each one that is not blocked."""
@@ -114,11 +123,15 @@ class GateService:
         with tracing.span("duplicate-check") as step:
             similar = self._similarity.find(sub, self._store.catalogue())
             step.update(output=[{"name": x.name, "level": x.level, "score": x.score} for x in similar])
+        compare: list[SimilarVerdict] = []
+        if self._agents:
+            compare, _ = self._agents.compare.run(sub, self._similarity.candidates(sub, self._store.catalogue()), sid)
         decision = decision.model_copy(
             update={
                 "findings": _number(findings),
                 "regions": m.regions,
                 "similar": similar,
+                "compare": compare,
                 "ai_layer": ai.layer if ai else None,
                 "policies": [p.name for p in applicable(m.team, self._policies)],
                 "trace_id": t.trace_id,
@@ -136,6 +149,7 @@ class GateService:
                 "regions": {r: decision.region_status(r) for r in decision.regions},
                 "checks": {c.name: c.status for c in decision.checks()},
                 "similar": [{"id": t.id, "level": t.level, "score": t.score} for t in similar],
+                "compare": [{"name": v.name, "verdict": v.verdict, "recommendation": v.recommendation} for v in compare],
                 "ai": ai.model_dump() if ai else None,
                 "layers": [s.model_dump() for s in layers],
                 "total_ms": round((time.perf_counter() - start) * 1000, 2),

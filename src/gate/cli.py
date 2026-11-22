@@ -6,11 +6,12 @@ from gate.app import build_service
 from dotenv import load_dotenv
 
 from gate.demo import reset_demo
+from gate.agents.runner import make_runner
 from gate.errors import GateError
 from gate.eval import run_eval
 from gate import tracing
 from gate.llm_review import PROMPT_NAME, PROMPT_VERSION, SYSTEM_PROMPT, make_reviewer, review_label
-from gate.models import Decision, Finding, Manifest, Severity, SimilarTool
+from gate.models import Decision, Finding, Manifest, Severity, SimilarTool, SimilarVerdict
 from gate.observability import configure
 from gate.regions import load_packs, verify_sources
 from gate.service import CheckResult
@@ -45,6 +46,21 @@ def _details(f: Finding) -> None:
         print(f"        Owner: {f.policy.owner} (version {f.policy.version}, {f.policy.status})")
 
 
+VERDICT_LABEL = {"same-job": "SAME JOB", "partial-overlap": "PARTIAL OVERLAP", "different": "DIFFERENT"}
+ACTION_LABEL = {"reuse": "reuse it", "extend": "extend it", "separate": "publish separately"}
+
+
+def _print_compare(verdicts: list[SimilarVerdict]) -> None:
+    print("AI comparison with similar tools (advisory):")
+    for v in verdicts:
+        print(f"  - {v.name}: {VERDICT_LABEL[v.verdict]} -> {ACTION_LABEL[v.recommendation]}")
+        for label, items in (("same", v.same), ("differs", v.differences)):
+            if items:
+                print(f"      {label}: " + "; ".join(items))
+        if v.how_to_reuse:
+            print(f"      how: {v.how_to_reuse}")
+
+
 def _print_decision(m: Manifest, d: Decision) -> None:
     print(f"{m.name} v{m.version}  [{m.type} / {m.team}]")
     print(f"Decision: {d.summary()}")
@@ -66,6 +82,8 @@ def _print_decision(m: Manifest, d: Decision) -> None:
             _details(f)
     if d.similar:
         _print_similar(d.similar)
+    if d.compare:
+        _print_compare(d.compare)
 
 
 def _print_check(result: CheckResult) -> None:
@@ -88,6 +106,7 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_parser("check", help="analyse a submission folder").add_argument("folder", type=Path)
     sub.add_parser("similar", help="before pushing: is something like this already in the catalogue?").add_argument("folder", type=Path)
     sub.add_parser("seed", help="load a folder of tools into the catalogue").add_argument("folder", type=Path)
+    sub.add_parser("compare", help="before pushing: the similar tools, plus the compare agent's read of up to 10 of them").add_argument("folder", type=Path)
     sub.add_parser("show", help="show a checked submission").add_argument("id")
 
     sev = sub.add_parser("severity", help="change the severity of a finding (reviewer's call)")
@@ -122,7 +141,7 @@ def main(argv: list[str] | None = None) -> int:
     load_dotenv()  # OPENAI_API_KEY and friends from .env
     configure(args.log_file)
     reviewer = make_reviewer(args.data, offline=args.offline)
-    service, store, audit = build_service(args.data, args.db, reviewer=reviewer)
+    service, store, audit = build_service(args.data, args.db, reviewer=reviewer, agent_runner=make_runner(args.data, offline=args.offline))
     try:
         if args.command == "check":
             _print_check(service.check(args.folder))
@@ -130,6 +149,11 @@ def main(argv: list[str] | None = None) -> int:
             manifest, found = service.similar(args.folder)
             print(f"{manifest.name} v{manifest.version}  [{manifest.type} / {manifest.team}]")
             _print_similar(found) if found else print("Nothing similar in the catalogue.")
+        elif args.command == "compare":
+            manifest, found, verdicts = service.compare(args.folder)
+            print(f"{manifest.name} v{manifest.version}  [{manifest.type} / {manifest.team}]")
+            _print_similar(found) if found else print("Nothing close in the catalogue.")
+            _print_compare(verdicts) if verdicts else print("No other tool in the catalogue is related to compare with.")
         elif args.command == "seed":
             for r in service.seed(args.folder):
                 print(f"{r.manifest.name}: {r.decision.tier.label}" + ("" if r.decision.block_reason is None else "  (not approved)"))

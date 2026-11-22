@@ -222,7 +222,7 @@ def _item_input(item) -> dict:
 def run_eval(data_dir: Path, *, ai_review: bool = True, reviewer: Reviewer | None = None, trace_run: str | None = None, trace_metadata: dict[str, str] | None = None) -> EvalReport:
     """Fresh in-memory database, seed catalogue, then check every submission folder against labels.json.
     With trace_run and Langfuse on, the same checks run as one named dataset run, so runs (a new prompt, a new model) can be compared."""
-    service, _, _ = build_service(data_dir, ":memory:", ai_review=ai_review, reviewer=reviewer)
+    service, _, _ = build_service(data_dir, ":memory:", ai_review=ai_review, reviewer=reviewer, agents=False)
     service.seed(data_dir / "catalogue_seed")
     labels = load_labels(data_dir / "labels.json")
     folders = sorted(p for p in (data_dir / "submissions").iterdir() if p.is_dir())

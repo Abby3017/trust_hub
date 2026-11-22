@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 from gate.app import build_service
 from gate.llm_review import make_reviewer
 from gate.intake import load_submission
-from gate.models import Decision, Manifest, SimilarTool
+from gate.models import Decision, Manifest, SimilarTool, SimilarVerdict
 from gate.service import CheckResult, GateService
 from gate.store import StoredSubmission
 
@@ -97,6 +97,12 @@ def similar_upload(service: GateService, files: dict[str, bytes]) -> tuple[Manif
     """Before pushing: what is already in the catalogue? Records nothing."""
     with _folder(files) as folder:
         return service.similar(folder)
+
+
+def compare_upload(service: GateService, files: dict[str, bytes]) -> tuple[Manifest, list[SimilarTool], list[SimilarVerdict]]:
+    """Before pushing: similar tools and the compare agent's read of them. Saves no submission."""
+    with _folder(files) as folder:
+        return service.compare(folder)
 
 
 def submit_upload(service: GateService, files: dict[str, bytes]) -> CheckResult:

@@ -31,3 +31,11 @@ def seeded(parts):
     """(service, store, audit) with the 5-tool seed catalogue already approved."""
     parts[0].seed(DATA / "catalogue_seed")
     return parts
+
+
+@pytest.fixture(autouse=True)
+def _no_real_keys(monkeypatch, tmp_path):
+    """Tests never use real keys or a real Langfuse, whatever is in the developer's .env. The CLI loads .env but does not override a variable that is already set, so blank values win."""
+    for name in ("OPENAI_API_KEY", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY"):
+        monkeypatch.setenv(name, "")
+    monkeypatch.setenv("GATE_CACHE_DIR", str(tmp_path / "ai-cache"))  # never read a developer's cached live answers

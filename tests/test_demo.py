@@ -184,3 +184,19 @@ def test_every_tool_page_has_a_download_button_and_the_manager_table_shows_faile
     assert any(b.proto.label.startswith("Download tool files") for b in at.get("download_button"))
     assert "Failed checks" in at.dataframe[0].value.columns
     assert any("Security rules" in str(v) for v in at.dataframe[0].value["Failed checks"])
+
+
+def test_the_review_queue_shows_the_compare_agents_read_of_the_similar_tool(demo_db):
+    at = AppTest.from_file(UI, default_timeout=60).run()
+    at.sidebar.radio[0].set_value("Manager").run()  # priya.n: gl-extract-cleaner is queued, with gl-cleaner as its similar tool
+    assert not at.exception
+    assert any(m.value == "##### AI comparison (advisory)" for m in at.markdown)
+    [box] = [e for e in at.expander if e.label.startswith("gl-cleaner: Same job")]
+    assert box.label == "gl-cleaner: Same job → Reuse it" and any("What to do:" in m.value and "gl-cleaner" in m.value for m in box.markdown)
+
+
+def test_checking_before_pushing_also_shows_the_comparison(demo_db, monkeypatch):
+    at = upload_app(monkeypatch, "4-good-typescript-david", "david.c")
+    press(at, "1. Check")
+    assert not at.exception and any(m.value == "##### AI comparison (advisory)" for m in at.markdown)
+    assert any(e.label.startswith("sharepoint-weekly-digest:") for e in at.expander)

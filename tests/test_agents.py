@@ -21,15 +21,15 @@ class Reply(BaseModel):
 class FakeStructured:
     """Stands in for openai.OpenAI(): returns a canned structured answer and counts the calls."""
 
-    def __init__(self, text="live answer", error=None, refuse=False):
-        self.calls, self._text, self._error, self._refuse = [], text, error, refuse
+    def __init__(self, text="live answer", error=None, refuse=False, parsed=None):
+        self.calls, self._text, self._error, self._refuse, self._parsed = [], text, error, refuse, parsed
         self.chat = SimpleNamespace(completions=SimpleNamespace(parse=self._parse))
 
     def _parse(self, **kwargs):
         self.calls.append(kwargs)
         if self._error:
             raise self._error
-        message = SimpleNamespace(parsed=None if self._refuse else Reply(text=self._text), refusal="declined" if self._refuse else None)
+        message = SimpleNamespace(parsed=None if self._refuse else (self._parsed or Reply(text=self._text)), refusal="declined" if self._refuse else None)
         return SimpleNamespace(choices=[SimpleNamespace(message=message, finish_reason="stop")], usage=SimpleNamespace(prompt_tokens=1000, completion_tokens=200))
 
 

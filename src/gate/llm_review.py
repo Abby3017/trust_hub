@@ -130,7 +130,7 @@ def make_reviewer(data_dir: Path, *, offline: bool = False, env: Mapping[str, st
     model = env.get("GATE_REVIEW_MODEL") or DEFAULT_MODEL
     live = OpenAIReviewer(model, _prices(env), client) if env.get("OPENAI_API_KEY") and not offline else None
     mock = MockAiReviewer.from_file(data_dir / "mock_ai_review.json")
-    return CachedReviewer(cache_dir or data_dir.parent / "cache", model, live, mock)
+    return CachedReviewer(cache_dir or Path(env.get("GATE_CACHE_DIR") or data_dir.parent / "cache"), model, live, mock)
 
 
 def review_label(env: Mapping[str, str] = os.environ, offline: bool = False) -> str:

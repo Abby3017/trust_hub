@@ -108,4 +108,4 @@ def make_runner(data_dir: Path, *, offline: bool = False, env: Mapping[str, str]
     """Live OpenAI only when a key is set and --offline is not; otherwise cached answers, then the mock."""
     model = env.get("GATE_REVIEW_MODEL") or DEFAULT_MODEL
     live = bool(env.get("OPENAI_API_KEY")) and not offline
-    return AgentRunner((cache_dir or data_dir.parent / "cache") / "agents", model, _prices(env), live, client, log)
+    return AgentRunner((cache_dir or Path(env.get("GATE_CACHE_DIR") or data_dir.parent / "cache")) / "agents", model, _prices(env), live, client, log)

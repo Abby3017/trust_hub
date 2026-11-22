@@ -254,11 +254,23 @@ class CheckOutcome(BaseModel):
     detail: str = ""
 
 
+class SimilarVerdict(BaseModel):
+    """The compare agent's read of one similar tool: what is the same, what differs, and what to do. Advisory."""
+
+    name: str
+    verdict: Literal["same-job", "partial-overlap", "different"]
+    same: list[str] = Field(default_factory=list)
+    differences: list[str] = Field(default_factory=list)
+    recommendation: Literal["reuse", "extend", "separate"]
+    how_to_reuse: str = ""
+
+
 class Decision(BaseModel):
     access: list[Reason] = Field(default_factory=list)
     findings: list[Finding] = Field(default_factory=list)
     regions: list[str] = Field(default_factory=list)  # regions the tool is meant for
     similar: list[SimilarTool] = Field(default_factory=list)
+    compare: list[SimilarVerdict] = Field(default_factory=list)  # the compare agent's look at up to 10 similar tools
     ai_layer: str | None = None  # which reviewer ran; None when the AI review was off
     trace_id: str | None = None  # the Langfuse trace for this check, when tracing is on
     policies: list[str] = Field(default_factory=list)  # company and team policies this tool was checked against

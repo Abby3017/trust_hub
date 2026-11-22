@@ -1,6 +1,7 @@
 import json
 import math
 import re
+from dataclasses import dataclass
 from collections import Counter
 from collections.abc import Callable
 from urllib.parse import urlparse
@@ -8,12 +9,20 @@ from urllib.parse import urlparse
 from gate.models import SimilarTool, Submission
 from gate.store import StoredSubmission
 
+
+@dataclass(frozen=True)
+class Candidate:
+    item: StoredSubmission
+    score: float
+
 LIKELY_DUPLICATE = 0.6  # tuned by eye on the 5-tool mock catalogue; recalibrate on real tools
 RELATED = 0.4
 # Shared systems is the weakest signal (many tools read the same ERP), so it weighs least.
 # A signal that does not apply is left out and the others are re-weighted.
 WEIGHTS = {"purpose": 0.6, "systems": 0.15, "implementation": 0.25}
 SHOW_TOP = 3
+CANDIDATES = 10  # how many tools the compare agent looks at
+CANDIDATE_FLOOR = 0.1  # below this a tool has nothing to do with the new one
 _STOP = {"the", "and", "for", "from", "into", "with", "that", "this", "are", "each", "its", "only", "read", "all", "has", "one", "per", "when", "over"}
 
 
@@ -59,10 +68,10 @@ def _comparable(a: Submission, b: Submission) -> bool:
 class SimilarityFinder:
     """Advisory: which approved tools already do something like this one?"""
 
-    def find(self, sub: Submission, catalogue: list[StoredSubmission]) -> list[SimilarTool]:
+    def _scored(self, sub: Submission, catalogue: list[StoredSubmission]) -> list[tuple[StoredSubmission, float, dict[str, float | None]]]:
         others = [(item, Submission(manifest=item.manifest, files=item.files)) for item in catalogue]
         corpus = [_terms(sub)] + [_terms(other) for _, other in others]
-        found = []
+        scored = []
         for item, other in others:
             parts: dict[str, float | None] = {
                 "purpose": _cosine(corpus[0], _terms(other), corpus),
@@ -70,12 +79,22 @@ class SimilarityFinder:
                 "implementation": _jaccard(FINGERPRINTS[sub.manifest.type](sub), FINGERPRINTS[other.manifest.type](other)) if _comparable(sub, other) else None,
             }
             weight = {k: WEIGHTS[k] for k, v in parts.items() if v is not None}
-            score = sum(WEIGHTS[k] * parts[k] for k in weight) / sum(weight.values())
+            scored.append((item, sum(WEIGHTS[k] * parts[k] for k in weight) / sum(weight.values()), parts))
+        return scored
+
+    def find(self, sub: Submission, catalogue: list[StoredSubmission]) -> list[SimilarTool]:
+        found = []
+        for item, score, parts in self._scored(sub, catalogue):
             if score >= RELATED:
                 m = item.manifest
                 level = "likely-duplicate" if score >= LIKELY_DUPLICATE else "related"
                 found.append(SimilarTool(id=item.id, name=m.name, team=m.team, owner=m.owner, level=level, score=round(score, 2), purpose=round(parts["purpose"], 2), systems=_round(parts["systems"]), implementation=_round(parts["implementation"])))
         return sorted(found, key=lambda s: -s.score)[:SHOW_TOP]
+
+    def candidates(self, sub: Submission, catalogue: list[StoredSubmission], n: int = CANDIDATES) -> list[Candidate]:
+        """The n most similar approved tools, even weak matches, for the compare agent to look at closely. Totally unrelated ones are left out."""
+        ranked = sorted(((item, round(score, 2)) for item, score, _ in self._scored(sub, catalogue) if score >= CANDIDATE_FLOOR), key=lambda pair: -pair[1])
+        return [Candidate(item=item, score=score) for item, score in ranked[:n]]
 
 
 def _round(value: float | None) -> float | None:
