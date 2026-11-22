@@ -1,5 +1,8 @@
 {
-  "s1-finance-gl-cleaner": "Tier 1",
+  "s1-finance-gl-cleaner": {
+    "tier": "Tier 1",
+    "similar": "gl-cleaner"
+  },
   "s2-ap-vendor-sync": "Blocked",
   "s3-accrual-push": "Blocked",
   "s4-timesheet-anomaly": "Tier 2",

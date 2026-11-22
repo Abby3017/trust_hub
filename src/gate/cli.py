@@ -3,6 +3,7 @@ from pathlib import Path
 
 from gate.app import build_service
 from gate.errors import GateError
+from gate.eval import run_eval
 from gate.models import Decision, Manifest, Severity, SimilarTool
 from gate.observability import configure
 from gate.regions import load_packs, verify_sources
@@ -80,6 +81,9 @@ def _parser() -> argparse.ArgumentParser:
     review.add_argument("--by", required=True)
     review.add_argument("--comment", default="")
 
+    ev = sub.add_parser("eval", help="grade every submission against labels.json and write a report")
+    ev.add_argument("--out", type=Path, default=Path("eval_report.md"))
+
     sub.add_parser("catalogue", help="list approved tools")
     sub.add_parser("audit", help="show the audit log").add_argument("--id")
     sub.add_parser("packs", help="list country rule packs and their sign-off status").add_argument("--online", action="store_true", help="also check each cited source page")
@@ -110,6 +114,11 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "review":
             service.review(args.id, args.outcome, args.by, args.comment)
             print(f"{args.id}: {args.outcome}")
+        elif args.command == "eval":
+            report = run_eval(args.data)
+            args.out.write_text(report.to_markdown())
+            print(report.to_markdown())
+            print(f"Written to {args.out}")
         elif args.command == "catalogue":
             for item in store.catalogue():
                 m = item.manifest
