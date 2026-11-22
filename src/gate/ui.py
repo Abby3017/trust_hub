@@ -21,6 +21,10 @@ REGION_COLOUR = {"ok": "green", "review": "orange", "blocked": "red"}
 SEVERITY_COLOUR = {"Blocker": "red", "High": "red", "Medium": "orange", "Low": "blue", "Info": "gray"}
 SAMPLE = "sample data"
 CHECK_COLOUR = {"Passed": "green", "Failed": "red", "Not run": "gray"}
+# One coloured dot per check, so a finding says at a glance which check raised it. Dots, not badges, so they never clash with the severity colours.
+CHECK_DOT = {"security": "🟣", "ai": "🔵", "law": "🟡", "policy": "🟤"}
+CHECK_LABEL = {"security": "Security", "ai": "AI review", "law": "Country law", "policy": "Policy"}
+LONG_LIST = 5  # more findings than this are split into severity tabs
 
 
 def _open_backend():
@@ -61,7 +65,7 @@ def _fork_notice() -> None:
 def _finding(f: Finding) -> None:
     where = f" ({f.evidence.location})" if f.evidence else ""
     scope = f"[{f.region.upper()}] " if f.region else ("[Policy] " if f.policy else "")
-    st.markdown(f"**{f.id}** :{SEVERITY_COLOUR[f.severity.label]}-badge[{f.severity.label}] {scope}{f.message}{where}")
+    st.markdown(f"**{f.id}** :{SEVERITY_COLOUR[f.severity.label]}-badge[{f.severity.label}] {CHECK_DOT[f.check]} *{CHECK_LABEL[f.check]}* · {scope}{f.message}{where}")
     if f.severity != f.default_severity:
         st.caption(f"Changed from {f.default_severity.label} by a reviewer")
     if f.triggered_by:
@@ -72,6 +76,31 @@ def _finding(f: Finding) -> None:
     if f.law:
         with st.expander(f"Which law, and what it requires: {f.law.ref}"):
             st.markdown(f"**Provision:** {f.law.provision}\n\n**It requires:** {f.law.requirement}\n\n[Read the text]({f.law.url}) · rule pack: {f.law.pack} {f.law.pack_version} ({f.law.pack_status})")
+
+
+def _findings(findings: list[Finding]) -> None:
+    """The findings, worst first. A long list is split into severity tabs so a reviewer can go straight to the ones that matter."""
+    ordered = sorted(findings, key=lambda f: -f.severity)
+    if not ordered:
+        st.caption("No findings.")
+        return
+    st.caption("  ·  ".join(f"{CHECK_DOT[key]} {label}" for key, label in CHECK_LABEL.items()))
+    if len(ordered) <= LONG_LIST:
+        for f in ordered:
+            _finding(f)
+        return
+    groups = [
+        ("All", ordered),
+        ("Blocker & High", [f for f in ordered if f.severity >= Severity.HIGH]),
+        ("Medium", [f for f in ordered if f.severity == Severity.MEDIUM]),
+        ("Low & Info", [f for f in ordered if f.severity <= Severity.LOW]),
+    ]
+    for tab, (_, items) in zip(st.tabs([f"{name} ({len(items)})" for name, items in groups]), groups):
+        with tab:
+            for f in items:
+                _finding(f)
+            if not items:
+                st.caption("None.")
 
 
 @st.dialog("Tool details", width="large")
@@ -100,12 +129,9 @@ def _evidence(item: StoredSubmission, mock: MockActivity, key: str, links: bool 
     with left:
         st.markdown("##### Checks")
         for n, check in enumerate(d.checks(), 1):
-            st.markdown(f"{n}. **{check.name}** :{CHECK_COLOUR[check.status]}-badge[{check.status}] {check.detail}")
+            st.markdown(f"{n}. {CHECK_DOT[check.key]} **{check.name}** :{CHECK_COLOUR[check.status]}-badge[{check.status}] {check.detail}")
         st.markdown("##### Findings")
-        for f in sorted(d.findings, key=lambda f: -f.severity):
-            _finding(f)
-        if not d.findings:
-            st.caption("No findings.")
+        _findings(d.findings)
         if d.similar:
             st.markdown("##### Similar tools already in the catalogue (advisory)")
             _similar_list(d.similar, key, links)
