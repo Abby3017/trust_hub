@@ -5,3 +5,4 @@ team: finance
 purpose: Turns a pasted board pack into a one-page brief with the decisions, key numbers and open questions.
 data_class: public
 regions: [us, uk, eu]
+value: {hours_saved_per_week: 1.5, users: 6}  # sample claim; builders enter their own

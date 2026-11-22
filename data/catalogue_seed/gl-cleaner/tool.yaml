@@ -6,3 +6,4 @@ purpose: Cleans the monthly general ledger extract and flags rows with a missing
 data_class: internal
 connectors: [oracle-erp-read]
 regions: [us, uk, eu]
+value: {hours_saved_per_week: 0.5, users: 40}  # sample claim; builders enter their own

@@ -18,3 +18,4 @@ privacy:
   automated_decision: false         # what the builder claims; the code says otherwise (notify_managers)
   human_review: false
   retention_days: 90
+value: {hours_saved_per_week: 0.25, users: 15}  # sample claim; builders enter their own

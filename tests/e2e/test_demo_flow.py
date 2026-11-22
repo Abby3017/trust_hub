@@ -149,6 +149,27 @@ def test_priyas_bad_tool_passes_security_but_the_policy_check_catches_it(page):
     assert "[Policy] Writes to a system of record but is classed internal" in body
 
 
+def test_a_builder_declares_what_the_tool_saves_and_the_manager_sees_the_value(page):
+    upload(page, "1-good-skill-priya")
+    page.get_by_label("Hours saved per week, per person").fill("3")
+    page.get_by_label("Hours saved per week, per person").press("Enter")
+    page.get_by_label("People using it").fill("5")
+    page.get_by_label("People using it").press("Enter")
+    page.get_by_text("CHF 46,800 a year").wait_for(timeout=10000)  # 3 h x 5 people x 52 weeks x CHF 60
+    shot(page, "8-value-preview")
+    submit(page)
+    page.get_by_text("Manager", exact=True).click()
+    page.get_by_role("tab", name="Value").click()
+    page.get_by_text("Review time saved").first.wait_for(timeout=10000)
+    shot(page, "9-value-dashboard")
+    body = page.inner_text("body")
+    assert "Hours saved by users" in body and "Net value" in body and "What if more people push tools?" in body
+    assert tile(page, "Tools checked") == "15"  # the 14 sample tools plus the one just submitted (the per-tool table is a canvas, so its rows are not page text)
+    with page.expect_download() as download:
+        page.get_by_role("button", name="Download the table (.csv)").click()
+    assert download.value.suggested_filename == "gate-value.csv"
+
+
 def visible(page, text):
     """Streamlit keeps other tabs in the page, so count only what the person can see."""
     return page.get_by_text(text).locator("visible=true")

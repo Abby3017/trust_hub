@@ -14,3 +14,4 @@ privacy:
   categories: [name, employee_id, hours_worked]
   lawful_basis: legitimate_interests
   retention_days: 90
+value: {hours_saved_per_week: 0.25, users: 25}  # sample claim; builders enter their own

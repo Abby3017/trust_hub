@@ -21,6 +21,7 @@ from gate.service import GateService
 from gate.team_policy import load_policies
 from gate.similarity import SimilarityFinder
 from gate.store import SubmissionStore
+from gate.value import load_assumptions
 
 
 def build_service(data_dir: Path, db_path: str, ai_review: bool = True, reviewer: Reviewer | None = None, agents: bool = True, agent_runner: AgentRunner | None = None) -> tuple[GateService, SubmissionStore, AuditLog]:
@@ -35,4 +36,4 @@ def build_service(data_dir: Path, db_path: str, ai_review: bool = True, reviewer
         log = AgentLog(conn)
         runner = (agent_runner or make_runner(data_dir, offline=True)).with_log(log)
         suite = AgentSuite(runner, log, CompareAgent(runner), AdviceAgent(runner), AuditAgent(runner, log))
-    return GateService(pipeline, DEFAULT_RULES, policy, load_packs(data_dir), load_policies(data_dir), store, audit, SimilarityFinder(), ai, suite), store, audit
+    return GateService(pipeline, DEFAULT_RULES, policy, load_packs(data_dir), load_policies(data_dir), store, audit, SimilarityFinder(), ai, suite, load_assumptions(data_dir) if (data_dir / "value_assumptions.json").exists() else None), store, audit

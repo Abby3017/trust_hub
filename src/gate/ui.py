@@ -8,12 +8,12 @@ import streamlit as st
 
 from gate import tracing
 from gate.app import build_service
-from gate.demo import MockActivity, compare_upload, display_status, failed_checks, finding_counts, load_mock, preview_upload, reset_demo, submit_upload, tool_zip, with_value
+from gate.demo import MockActivity, compare_upload, display_status, failed_checks, finding_counts, load_mock, preview_upload, reset_demo, submit_upload, tool_zip, usage_from, with_value
 from gate.errors import GateError
 from gate.llm_review import make_reviewer
 from gate.models import Finding, Manifest, Value, Severity, SimilarTool, SimilarVerdict
 from gate.store import StoredSubmission
-from gate.value import load_assumptions
+from gate.value import load_assumptions, project, tools_csv
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "data"
@@ -325,6 +325,59 @@ def _row(i: StoredSubmission, mock: MockActivity) -> dict:
 
 
 def _manager_view(who: str, items: list[StoredSubmission], service, audit, mock: MockActivity) -> None:
+    team_tab, value_tab = st.tabs(["My team", "Value"])
+    with team_tab:
+        _team_view(who, items, service, audit, mock)
+    with value_tab:
+        _value_tab(service, mock)
+
+
+def _chf(x: float) -> str:
+    return f"CHF {x:,.0f}"
+
+
+def _value_tab(service, mock: MockActivity) -> None:
+    """What the gate and the tools behind it are worth. The builders' figures are claims; the review times are assumptions."""
+    r = service.value(usage_from(mock))
+    t, a = r.total, r.assumptions
+    st.header("Value")
+    st.caption("Hours and CHF saved: by the people who use the tools (as claimed by their builders) and by the review work the checks took over from managers, security and legal. Usage history is sample data; review times and rates are placeholder assumptions (see below).")
+    for column, (label, value, hint) in zip(st.columns(4), [
+        ("Hours saved by users", f"{t.hours_saved_to_date:,.0f} h", f"{_chf(t.builder_chf_to_date)} (claimed)"),
+        ("Review time saved", f"{t.review_hours_saved:,.0f} h", f"{_chf(t.review_chf_saved)} (managers, security, legal)"),
+        ("Duplicate builds flagged", f"{t.duplicates_flagged}", f"{_chf(t.duplicate_chf)} (estimate)"),
+        ("Net value", _chf(t.net_chf), f"after {_chf(t.ai_cost_chf)} of AI cost"),
+    ]):
+        column.metric(label, value, hint, delta_color="off")
+    for column, (label, value) in zip(st.columns(4), [("Tools checked", t.tools_checked), ("Live", t.tools_live), ("Blocked by the gate", t.blocked), ("Secrets caught", t.secrets_caught)]):
+        column.metric(label, value)
+    st.caption(f"Yearly run-rate of the live tools, as claimed: **{_chf(t.yearly_run_rate_chf)}**. Blocked tools and secrets caught are counted, not priced.")
+
+    st.subheader("By team")
+    st.dataframe([{"Team": team, "Live tools": x.tools_live, "Hours saved by users": round(x.hours_saved_to_date), "Saved by users (CHF)": round(x.builder_chf_to_date), "Review time saved (h)": round(x.review_hours_saved, 1), "Review saved (CHF)": round(x.review_chf_saved), "Net (CHF)": round(x.net_chf)} for team, x in r.by_team.items()], hide_index=True, width="stretch")
+    st.subheader("By tool")
+    st.dataframe([{"Tool": x.name, "Team": x.team, "Status": x.status.capitalize(), "Claim": f"{x.hours_per_week_per_user:g} h/week × {x.users} people × CHF {x.rate_chf:g}" if x.claimed else "no claim", "Runs, last 30 days (sample)": x.runs_30d or None, "Run-rate (CHF/year)": round(x.yearly_chf) if x.status == "approved" else None, "Saved by users to date (CHF)": round(x.builder_chf_to_date), "Review saved (CHF)": round(x.review_saved_chf), "Net (CHF)": round(x.net_chf)} for x in sorted(r.tools, key=lambda x: -x.net_chf)], hide_index=True, width="stretch")
+    st.download_button("Download the table (.csv)", tools_csv(r), file_name="gate-value.csv", mime="text/csv")
+
+    st.subheader("What if more people push tools?")
+    per_month = st.slider("Tools submitted per month", 1, 100, 10)
+    p = project(r, per_month)
+    st.metric("Yearly run-rate after 12 months", _chf(p.run_rate_chf), f"{p.tools_in_a_year} tools, {p.approval_rate:.0%} approved", delta_color="off")
+    st.caption(f"{p.tools_in_a_year} tools × ({p.approval_rate:.0%} approved × {_chf(p.average_yearly_chf_per_live_tool)} average a year + {_chf(p.average_review_chf_per_tool)} review time saved each). A what-if from today's averages, not a forecast.")
+
+    with st.expander("How this is calculated, and what is assumed"):
+        steps = a.manual_review_minutes
+        st.markdown(
+            f"- **Saved by users** = hours per week per person × people × weeks live × hourly rate. Only approved tools count; the numbers are what the builder claimed.\n"
+            f"- **Review time saved** = what a manual review would take ({', '.join(f'{k.replace('_', ' ')} {s.minutes:g} min' for k, s in steps.items())} = **{a.manual_minutes:g} min**, at the reviewer's hourly rate) minus the time a person still spends: {a.with_gate_minutes.base:g} min plus {a.with_gate_minutes.per_finding_to_read:g} min per {a.findings_to_read_from}-or-above finding.\n"
+            f"- **Duplicate builds flagged** = the compare agent said *reuse it* and the tool was not approved: {a.duplicate_build_hours:g} build hours at the builder's rate, counted once.\n"
+            f"- **Net value** = saved by users + review time saved + duplicates − AI cost (USD × {a.usd_to_chf:g}; only where a price is set).\n"
+            f"- **Rates (CHF/hour):** " + ", ".join(f"{k} {v:g}" for k, v in a.rates_chf_per_hour.items()) + ". A builder's own rate is at least CHF 50.\n"
+            f"- **These are placeholders**, in `data/value_assumptions.json`: confirm the rates with Finance/HR and replace the review times with measured ones before quoting a figure."
+        )
+
+
+def _team_view(who: str, items: list[StoredSubmission], service, audit, mock: MockActivity) -> None:
     team = mock.people[who].team
     st.header(f"My team: {team}")
     mine = [i for i in items if i.manifest.team == team]

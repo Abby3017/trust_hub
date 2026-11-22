@@ -17,6 +17,7 @@ from gate.intake import load_submission
 from gate.models import Value, Decision, Manifest, SimilarTool, SimilarVerdict
 from gate.service import CheckResult, GateService
 from gate.store import StoredSubmission
+from gate.value import Usage
 
 DEMO_APPROVED = ["s4-timesheet-anomaly", "s7-board-pack-summariser"]  # reviewed and approved in the scripted state
 DEMO_REJECTED = ["s5-cost-report-emailer"]  # blocked, then rejected
@@ -37,6 +38,7 @@ class Fork(BaseModel):
 
 class Activity(BaseModel):
     runs_30d: int = 0
+    live_weeks: float | None = None  # sample: how long it has been live, so the value dashboard has history
     teams_using: dict[str, int] = Field(default_factory=dict)
     forks: list[Fork] = Field(default_factory=list)
 
@@ -47,6 +49,10 @@ class MockActivity(BaseModel):
 
     def of(self, tool_name: str) -> Activity:
         return self.activity.get(tool_name, Activity())
+
+
+def usage_from(mock: MockActivity) -> dict[str, Usage]:
+    return {name: Usage(runs_30d=a.runs_30d, live_weeks=a.live_weeks) for name, a in mock.activity.items()}
 
 
 def load_mock(data_dir: Path) -> MockActivity:

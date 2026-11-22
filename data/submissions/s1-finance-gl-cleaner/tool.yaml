@@ -6,3 +6,4 @@ purpose: Cleans the monthly GL extract and flags missing cost centres. Read-only
 data_class: internal
 connectors: [oracle-erp-read]
 regions: [uk, eu]
+value: {hours_saved_per_week: 0.5, users: 30}  # sample claim; builders enter their own

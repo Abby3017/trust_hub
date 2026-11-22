@@ -1,25 +1,126 @@
 {
   "people": {
-    "priya.n": {"team": "finance", "role": "manager"},
-    "omar.k": {"team": "finance", "role": "builder"},
-    "sofia.l": {"team": "finance", "role": "builder"},
-    "lena.h": {"team": "hr", "role": "manager"},
-    "maria.s": {"team": "analytics", "role": "manager"},
-    "aiko.t": {"team": "analytics", "role": "builder"},
-    "david.c": {"team": "project-controls", "role": "manager"},
-    "ravi.p": {"team": "project-controls", "role": "builder"}
+    "priya.n": {
+      "team": "finance",
+      "role": "manager"
+    },
+    "omar.k": {
+      "team": "finance",
+      "role": "builder"
+    },
+    "sofia.l": {
+      "team": "finance",
+      "role": "builder"
+    },
+    "lena.h": {
+      "team": "hr",
+      "role": "manager"
+    },
+    "maria.s": {
+      "team": "analytics",
+      "role": "manager"
+    },
+    "aiko.t": {
+      "team": "analytics",
+      "role": "builder"
+    },
+    "david.c": {
+      "team": "project-controls",
+      "role": "manager"
+    },
+    "ravi.p": {
+      "team": "project-controls",
+      "role": "builder"
+    }
   },
   "activity": {
-    "gl-cleaner": {"runs_30d": 412, "teams_using": {"analytics": 260, "finance": 120, "project-controls": 32}, "forks": [
-      {"by": "priya.n", "team": "finance", "note": "Added a missing-cost-centre report for Finance", "status": "in review"},
-      {"by": "david.c", "team": "project-controls", "note": "Handles the EMEA ledger format", "status": "approved"}]},
-    "timesheet-hours-checker": {"runs_30d": 96, "teams_using": {"hr": 70, "analytics": 26}, "forks": [
-      {"by": "aiko.t", "team": "analytics", "note": "Rewritten in Python for the analytics stack", "status": "approved"}]},
-    "board-brief-writer": {"runs_30d": 58, "teams_using": {"finance": 58}, "forks": []},
-    "vendor-payment-ageing": {"runs_30d": 133, "teams_using": {"finance": 120, "project-controls": 13}, "forks": [
-      {"by": "maria.s", "team": "analytics", "note": "Ageing buckets by project", "status": "approved"}]},
-    "sharepoint-weekly-digest": {"runs_30d": 207, "teams_using": {"project-controls": 150, "analytics": 57}, "forks": []},
-    "timesheet-anomaly": {"runs_30d": 31, "teams_using": {"analytics": 31}, "forks": []},
-    "board-pack-summariser": {"runs_30d": 12, "teams_using": {"finance": 12}, "forks": []}
+    "gl-cleaner": {
+      "runs_30d": 412,
+      "live_weeks": 40,
+      "teams_using": {
+        "analytics": 260,
+        "finance": 120,
+        "project-controls": 32
+      },
+      "forks": [
+        {
+          "by": "priya.n",
+          "team": "finance",
+          "note": "Added a missing-cost-centre report for Finance",
+          "status": "in review"
+        },
+        {
+          "by": "david.c",
+          "team": "project-controls",
+          "note": "Handles the EMEA ledger format",
+          "status": "approved"
+        }
+      ]
+    },
+    "timesheet-hours-checker": {
+      "runs_30d": 96,
+      "live_weeks": 26,
+      "teams_using": {
+        "hr": 70,
+        "analytics": 26
+      },
+      "forks": [
+        {
+          "by": "aiko.t",
+          "team": "analytics",
+          "note": "Rewritten in Python for the analytics stack",
+          "status": "approved"
+        }
+      ]
+    },
+    "board-brief-writer": {
+      "runs_30d": 58,
+      "live_weeks": 14,
+      "teams_using": {
+        "finance": 58
+      },
+      "forks": []
+    },
+    "vendor-payment-ageing": {
+      "runs_30d": 133,
+      "live_weeks": 30,
+      "teams_using": {
+        "finance": 120,
+        "project-controls": 13
+      },
+      "forks": [
+        {
+          "by": "maria.s",
+          "team": "analytics",
+          "note": "Ageing buckets by project",
+          "status": "approved"
+        }
+      ]
+    },
+    "sharepoint-weekly-digest": {
+      "runs_30d": 207,
+      "live_weeks": 52,
+      "teams_using": {
+        "project-controls": 150,
+        "analytics": 57
+      },
+      "forks": []
+    },
+    "timesheet-anomaly": {
+      "runs_30d": 31,
+      "live_weeks": 3,
+      "teams_using": {
+        "analytics": 31
+      },
+      "forks": []
+    },
+    "board-pack-summariser": {
+      "runs_30d": 12,
+      "live_weeks": 1,
+      "teams_using": {
+        "finance": 12
+      },
+      "forks": []
+    }
   }
 }

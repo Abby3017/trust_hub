@@ -8,3 +8,4 @@ purpose: Lists the documents added to the project SharePoint site this week.
 data_class: internal
 connectors: [sharepoint-read]
 regions: [us, uk]
+value: {hours_saved_per_week: 0.25, users: 40}  # sample claim; builders enter their own

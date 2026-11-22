@@ -6,3 +6,4 @@ purpose: Reports how long vendor payments have been outstanding, grouped into ag
 data_class: internal
 connectors: [oracle-erp-read]
 regions: [uk, eu]
+value: {hours_saved_per_week: 0.5, users: 12}  # sample claim; builders enter their own

@@ -5,3 +5,4 @@ team: finance
 purpose: Summarises a board pack pasted by the user into a one-page brief.
 data_class: public
 regions: [us, uk, eu]
+value: {hours_saved_per_week: 0.5, users: 5}  # sample claim; builders enter their own

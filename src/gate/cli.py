@@ -5,7 +5,7 @@ from pathlib import Path
 from gate.app import build_service
 from dotenv import load_dotenv
 
-from gate.demo import reset_demo
+from gate.demo import load_mock, reset_demo, usage_from
 from gate.agents.runner import make_runner
 from gate.errors import GateError
 from gate.eval import run_eval
@@ -15,6 +15,7 @@ from gate.models import Decision, Finding, Manifest, Severity, SimilarTool, Simi
 from gate.observability import configure
 from gate.regions import load_packs, verify_sources
 from gate.service import CheckResult
+from gate.value import project, tools_csv
 
 
 def _where(finding) -> str:
@@ -57,6 +58,28 @@ def _print_advice(name: str, advice) -> None:
             print("     example:\n" + "\n".join(f"       {line}" for line in s.example.splitlines()))
         if s.how_to_verify:
             print(f"     check: {s.how_to_verify}")
+
+
+def _print_value(report, csv_path: str | None, per_month: int | None) -> None:
+    t = report.total
+    chf = lambda x: f"CHF {x:,.0f}"  # noqa: E731
+    print("Value of the gate and its tools (builders' figures are claims; review times and rates are placeholder assumptions)")
+    print(f"  Tools checked {t.tools_checked}, live {t.tools_live}, with a claim {t.claims}")
+    print(f"  Saved by users to date:  {t.hours_saved_to_date:,.0f} h = {chf(t.builder_chf_to_date)} (claimed; yearly run-rate of live tools {chf(t.yearly_run_rate_chf)})")
+    print(f"  Review time saved:       {t.review_hours_saved:,.0f} h = {chf(t.review_chf_saved)} (managers, security, legal)")
+    print(f"  Duplicate builds flagged: {t.duplicates_flagged} = {chf(t.duplicate_chf)} (estimate)")
+    print(f"  AI cost:                 {chf(t.ai_cost_chf)}")
+    print(f"  Net value:               {chf(t.net_chf)}")
+    print(f"  Counted, not priced:     {t.blocked} blocked, {t.secrets_caught} with a secret caught")
+    print("By team:")
+    for team, x in report.by_team.items():
+        print(f"  - {team}: live {x.tools_live}, users saved {x.hours_saved_to_date:,.0f} h ({chf(x.builder_chf_to_date)}), review saved {x.review_hours_saved:,.0f} h ({chf(x.review_chf_saved)}), net {chf(x.net_chf)}")
+    if per_month:
+        p = project(report, per_month)
+        print(f"What if {per_month} tools are submitted every month: {chf(p.run_rate_chf)} a year after 12 months ({p.tools_in_a_year} tools, {p.approval_rate:.0%} approved; a what-if, not a forecast)")
+    if csv_path:
+        Path(csv_path).write_text(tools_csv(report))
+        print(f"Per-tool table written to {csv_path}")
 
 
 def prompts_to_sync() -> list[tuple[str, str, str]]:
@@ -165,6 +188,9 @@ def _parser() -> argparse.ArgumentParser:
 
     sub.add_parser("catalogue", help="list approved tools")
     sub.add_parser("audit", help="show the audit log").add_argument("--id")
+    value = sub.add_parser("value", help="what the gate and its tools save, in hours and CHF")
+    value.add_argument("--csv", help="also write the per-tool table to this file")
+    value.add_argument("--per-month", type=int, help="what-if: tools submitted every month")
     sub.add_parser("packs", help="list country rule packs and their sign-off status").add_argument("--online", action="store_true", help="also check each cited source page")
     return p
 
@@ -190,6 +216,8 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "seed":
             for r in service.seed(args.folder):
                 print(f"{r.manifest.name}: {r.decision.tier.label}" + ("" if r.decision.block_reason is None else "  (not approved)"))
+        elif args.command == "value":
+            _print_value(service.value(usage_from(load_mock(args.data))), args.csv, args.per_month)
         elif args.command == "agents":
             _print_agents(store.get(args.id).manifest.name, service.agent_calls(args.id))
         elif args.command == "advise":

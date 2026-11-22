@@ -25,6 +25,7 @@ from gate.rules import RuleSet
 from gate.team_policy import PolicyPack, applicable, evaluate_policies
 from gate.similarity import SimilarityFinder
 from gate.store import SubmissionStore
+from gate.value import Assumptions, Usage, ValueReport, build_report
 
 
 class AiSummary(BaseModel):
@@ -52,7 +53,7 @@ def _number(findings: list[Finding]) -> list[Finding]:
 class GateService:
     """Submit -> analyse -> decide -> record; then a human ranks the findings and approves or rejects."""
 
-    def __init__(self, pipeline: AnalysisPipeline, rules: RuleSet, policy: Policy, packs: dict[str, RegionPack], policies: dict[str, PolicyPack], store: SubmissionStore, audit: AuditLog, similarity: SimilarityFinder, ai: AiReview | None = None, agents: AgentSuite | None = None) -> None:
+    def __init__(self, pipeline: AnalysisPipeline, rules: RuleSet, policy: Policy, packs: dict[str, RegionPack], policies: dict[str, PolicyPack], store: SubmissionStore, audit: AuditLog, similarity: SimilarityFinder, ai: AiReview | None = None, agents: AgentSuite | None = None, assumptions: Assumptions | None = None) -> None:
         self._pipeline = pipeline
         self._rules = rules
         self._policy = policy
@@ -63,6 +64,7 @@ class GateService:
         self._similarity = similarity
         self._ai = ai
         self._agents = agents
+        self._assumptions = assumptions
 
     def similar(self, folder: Path) -> tuple[Manifest, list[SimilarTool]]:
         """Pre-push check: what is already in the catalogue? Records nothing; the builder decides what to do."""
@@ -189,6 +191,15 @@ class GateService:
                     known.add((f.region, f.rule))
                     findings.append(f.model_copy(update={"triggered_by": f"AI-verified code fact @ {override.location}"}))
         return findings
+
+    def value(self, usage: dict[str, Usage] | None = None) -> ValueReport:
+        """What the gate and its tools save: builders' claims plus the review time the checks replaced. Reads only; changes nothing."""
+        if self._assumptions is None:
+            raise GateError("no value assumptions are loaded (data/value_assumptions.json)")
+        items = self._store.all()
+        approved_at = {e["submission_id"]: e["ts"] for e in self._audit.events() if e["event"] == "reviewed" and e["payload"].get("outcome") == "approved"}
+        costs = {i.id: sum(c.cost_usd or 0 for c in self._agents.log.calls(i.id)) for i in items} if self._agents else {}
+        return build_report(items, self._assumptions, usage, approved_at, costs)
 
     def advise(self, sid: str) -> FixAdvice:
         """Ask the fix agent how to fix this tool's problems. Guidance for the person; it changes nothing."""
