@@ -44,9 +44,9 @@ def test_without_the_ai_layer_the_declaration_stands():
 
 
 def test_a_dropped_citation_never_changes_a_decision():
-    wrong_line = AiFinding(kind="automated_decision", severity="medium", claim="c", actual="a", citation={"location": "main.py:3", "quote": 'mail.sendmail("timesheets@northwind.example"'})
+    invented_quote = AiFinding(kind="automated_decision", severity="medium", claim="c", actual="a", citation={"location": "main.py:3", "quote": 'smtp.send_to_everyone("this is not in the tool")'})
     wrong_quote = AiFinding(kind="automated_decision", severity="medium", claim="c", actual="a", citation={"location": "main.py:18", "quote": "this text is not on that line"})
-    for bad in (wrong_line, wrong_quote):
+    for bad in (invented_quote, wrong_quote):
         service, _, audit = build_service(DATA, ":memory:", reviewer=MockAiReviewer({"timesheet-anomaly": [bad]}))
         result = service.check(SUBMISSIONS / "s4-timesheet-anomaly")
         assert result.ai.verified == 0 and result.ai.dropped == 1
@@ -59,3 +59,13 @@ def test_summary_names_the_regions_unless_the_tool_is_blocked(parts):
     service, _, _ = parts
     assert service.check(SUBMISSIONS / "s1-finance-gl-cleaner").decision.summary() == "Tier 1 (approvable in: UK, EU)"
     assert service.check(SUBMISSIONS / "s2-ap-vendor-sync").decision.summary() == "Blocked"
+
+
+def test_a_real_quote_at_the_wrong_line_still_drives_the_override_and_names_the_real_line():
+    """The live model quoted the email line correctly but numbered it wrongly. The fact is real, so it counts, at its real location."""
+    off = AiFinding(kind="automated_decision", severity="medium", claim="c", actual="a", citation={"location": "main.py:17", "quote": 'mail.sendmail("timesheets@northwind.example", managers[t["person_id"]]'})
+    service, _, _ = build_service(DATA, ":memory:", reviewer=MockAiReviewer({"timesheet-anomaly": [off]}))
+    result = service.check(SUBMISSIONS / "s4-timesheet-anomaly")
+    assert (result.ai.verified, result.ai.corrected, result.ai.dropped) == (1, 1, 0)
+    eu04 = next(f for f in result.decision.findings if f.rule == "EU-04")
+    assert eu04.triggered_by == "AI-verified code fact @ main.py:18" and regions(result.decision)["eu"] == "blocked"

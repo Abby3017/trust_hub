@@ -27,7 +27,7 @@ python -m gate audit [--id <id>]                              # events: submitte
 ```
 
 **AI review:** cache -> OpenAI (if `OPENAI_API_KEY` is set and `--offline` is not) -> the mock. Copy `.env.example` to `.env` to set the key.
-Live answers are cached in `cache/`; commit the files you want the demo to replay offline. The OpenAI path has not been run against the real API yet (no key was available); tests use a fake client.
+Live answers are cached in `cache/`; commit the files you want the demo to replay offline. Every AI finding must quote text that really appears in the tool; code finds the real line from the quote (models often number lines wrongly), and a quote that is not in the tool is dropped. The OpenAI path has been run for real (S8 and S6, model `gpt-6-luna`); tests use a fake client.
 
 **Four checks** run on every tool and are always reported as Passed or Failed: security rules, AI review, country law, and company/team policy. Policies are YAML in `data/team-policies/` (a company policy for everyone; team policies for finance and project controls). Rules include: personal data must be classed confidential or restricted; company data may only be changed through approved write processes (a direct database write is flagged); finance data may only go to an AI model hosted in the UK or EU; project controls tools are read-only. Each policy finding names the policy document, what it requires and its owner. Like the law packs they are drafts until signed off.
 

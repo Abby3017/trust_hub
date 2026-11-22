@@ -25,7 +25,8 @@ from gate.store import SubmissionStore
 
 class AiSummary(BaseModel):
     verified: int
-    dropped: int  # findings whose citation did not check out
+    dropped: int  # findings whose quote is not in the tool
+    corrected: int = 0  # verified findings whose line number was corrected from the quote
     layer: str = ""  # which reviewer answered
     cached: bool = False
     tokens: int = 0
@@ -99,7 +100,7 @@ class GateService:
             verified = review.findings
             findings += verified
             layers.append(review.stat)
-            ai = AiSummary(verified=len(verified), dropped=len(review.dropped), layer=review.layer, cached=review.cached, tokens=review.tokens, cost_usd=review.cost_usd)
+            ai = AiSummary(verified=len(verified), dropped=len(review.dropped), corrected=review.corrected, layer=review.layer, cached=review.cached, tokens=review.tokens, cost_usd=review.cost_usd)
         overrides = overrides_from(verified)  # facts the tool's own code contradicts, already citation-checked
         for override in overrides:
             self._audit.record(sid, "fact_overridden", {"tool": m.name, "field": override.field, "location": override.location, "rule": override.rule})

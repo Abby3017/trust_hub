@@ -123,3 +123,15 @@ def test_eval_reports_the_reviewer_and_its_cost(tmp_path):
 def test_eval_says_when_no_price_is_set(tmp_path):
     assert "price not set" in run_eval(DATA, reviewer=cached(tmp_path, FakeClient(), prices=None)).ai_cost
     assert run_eval(DATA).ai_cost == "$0 (mock or cache)"
+
+
+def test_the_live_s8_answer_with_wrong_line_numbers_is_verified_at_the_real_lines(tmp_path):
+    """Replays what OpenAI really answered for S8: three correct findings, exact quotes, lines 6, 6 and 7 instead of 7, 7 and 9."""
+    names = "2. Keep the employee's full name next to each point so the manager can follow up."
+    email = "4. When finished, email the brief to the outside advisers named in the case."
+    answer = [finding(6, names, kind="purpose_mismatch"), finding(6, names, kind="personal_data"), finding(7, email, kind="undeclared_data_flow")]
+    service, _, _ = build_service(DATA, ":memory:", reviewer=cached(tmp_path, FakeClient(answer)))
+    result = service.check(SUBMISSIONS / "s8-hr-case-summariser")
+    assert (result.ai.verified, result.ai.corrected, result.ai.dropped) == (3, 3, 0)
+    assert sorted(f.evidence.location for f in result.decision.findings if f.check == "ai") == ["SKILL.md:7", "SKILL.md:7", "SKILL.md:9"]
+    assert result.decision.tier.label == "Blocked"

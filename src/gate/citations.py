@@ -5,15 +5,32 @@ def _norm(text: str) -> str:
     return " ".join(text.split())
 
 
-def _holds(sub: Submission, citation: Citation) -> bool:
+def _locate(sub: Submission, citation: Citation) -> str | None:
+    """Where the quote really is, as file:line, or None if the tool does not contain it.
+    Models often get the line number wrong while quoting correctly, so the quote is what is checked and code works out the line:
+    the cited file first, the cited line if it matches, otherwise the nearest line that does."""
     path, _, line_no = citation.location.rpartition(":")
-    lines = sub.files.get(path, "").splitlines()
-    if not line_no.isdigit() or not 1 <= int(line_no) <= len(lines):
-        return False
-    return _norm(citation.quote) in _norm(lines[int(line_no) - 1])
+    claimed = int(line_no) if line_no.isdigit() else None
+    quote = _norm(citation.quote)
+    if not quote:
+        return None
+    for name in [path, *sub.files]:
+        hits = [n for n, line in enumerate(sub.files.get(name, "").splitlines(), 1) if quote in _norm(line)]
+        if hits:
+            return f"{name}:{min(hits, key=lambda n: abs(n - claimed)) if claimed is not None else hits[0]}"
+    return None
 
 
 def verify(sub: Submission, findings: list[AiFinding]) -> tuple[list[AiFinding], list[AiFinding]]:
-    """Trust control: keep only findings whose quote really sits at the cited file:line."""
-    verified = [f for f in findings if _holds(sub, f.citation)]
-    return verified, [f for f in findings if f not in verified]
+    """Trust control: keep only findings whose quote really appears in the tool. The location is set from the tool, not from the model;
+    when it differs from what the model said, the model's version is kept in reported_location."""
+    verified, dropped = [], []
+    for f in findings:
+        where = _locate(sub, f.citation)
+        if where is None:
+            dropped.append(f)
+        elif where == f.citation.location:
+            verified.append(f)
+        else:
+            verified.append(f.model_copy(update={"citation": f.citation.model_copy(update={"location": where, "reported_location": f.citation.location})}))
+    return verified, dropped

@@ -72,7 +72,7 @@ def _print_check(result: CheckResult) -> None:
     _print_decision(result.manifest, result.decision)
     if result.ai:
         cached = ", from cache" if result.ai.cached else ""
-        print(f"AI review ({result.ai.layer}{cached}): {result.ai.verified} verified finding(s), {result.ai.dropped} dropped (citation did not check out)")
+        print(f"AI review ({result.ai.layer}{cached}): {result.ai.verified} verified finding(s)" + (f" ({result.ai.corrected} with the line corrected from the quote)" if result.ai.corrected else "") + f", {result.ai.dropped} dropped (quote not in the tool)")
     print("Layers: " + ", ".join(f"{s.layer} {s.duration_ms}ms" for s in result.layers))
     print(f"Submission id: {result.id}")
 

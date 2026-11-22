@@ -162,7 +162,7 @@ def test_the_ai_step_records_what_was_verified_and_what_was_dropped(langfuse, pa
     service.check(SUBMISSIONS / "s8-hr-case-summariser")
     step = next(o for o in langfuse.observations if o.kwargs["name"] == "ai-review")
     output = step.updates[-1]["output"]
-    assert output["verified"] == ["SKILL.md:7", "SKILL.md:9"] and output["dropped (citation did not check out)"] == ["SKILL.md:40"]
+    assert output["verified"] == ["SKILL.md:7", "SKILL.md:9"] and output["dropped (quote not in the tool)"] == ["SKILL.md:40"]
 
 
 def test_a_reviewer_s_actions_become_scores_on_the_same_trace(langfuse, parts):
@@ -200,7 +200,7 @@ def test_the_ai_call_is_a_generation_with_model_prompt_version_usage_and_cost(la
     service.check(SUBMISSIONS / "s8-hr-case-summariser")
     [call] = [o for o in langfuse.observations if o.kwargs["name"] == "llm:review"]
     assert call.kwargs["as_type"] == "generation" and call.kwargs["model"] == "test-model"
-    assert call.kwargs["metadata"] == {"prompt_version": "review-v1"} and call.kwargs["input"][0]["role"] == "system"
+    assert call.kwargs["metadata"] == {"prompt_version": "review-v2"} and call.kwargs["input"][0]["role"] == "system"
     assert call.updates[-1]["usage_details"] == {"input": 1000, "output": 200} and call.updates[-1]["cost_details"] == {"total": 0.0014}
 
 
@@ -211,7 +211,7 @@ def test_a_cache_hit_and_a_fallback_are_visible_in_the_trace(langfuse, tmp_path)
     service.check(SUBMISSIONS / "s7-board-pack-summariser")
     assert "ai-review:cache-hit" in langfuse.names() and len(client.calls) == 1
     hit = next(o for o in langfuse.observations if o.kwargs["name"] == "ai-review:cache-hit")
-    assert hit.kwargs["metadata"]["prompt_version"] == "review-v1" and len(hit.kwargs["metadata"]["cache_key"]) == 64
+    assert hit.kwargs["metadata"]["prompt_version"] == "review-v2" and len(hit.kwargs["metadata"]["cache_key"]) == 64
 
     service, _, _ = build_service(DATA, ":memory:", reviewer=reviewer(tmp_path / "other", FakeOpenAI(error=TimeoutError("no network"))))
     service.check(SUBMISSIONS / "s7-board-pack-summariser")
@@ -263,17 +263,17 @@ def test_a_generation_links_to_the_synced_prompt_version(langfuse, tmp_path):
 
 
 def test_the_review_label_names_the_model_and_prompt_or_says_mock():
-    assert review_label({}) == "mock-review-v1" and review_label({"OPENAI_API_KEY": "k", "GATE_REVIEW_MODEL": "m1"}) == "m1-review-v1"
-    assert review_label({"OPENAI_API_KEY": "k"}, offline=True) == "mock-review-v1"
+    assert review_label({}) == "mock-review-v2" and review_label({"OPENAI_API_KEY": "k", "GATE_REVIEW_MODEL": "m1"}) == "m1-review-v2"
+    assert review_label({"OPENAI_API_KEY": "k"}, offline=True) == "mock-review-v2"
 
 
 def test_a_traced_eval_is_one_named_run_over_the_labelled_dataset(langfuse):
-    report = run_eval(DATA, trace_run="mock-review-v1-test", trace_metadata={"prompt_version": "review-v1"})
+    report = run_eval(DATA, trace_run="mock-review-v1-test", trace_metadata={"prompt_version": "review-v2"})
     assert report.run_url == "http://localhost:3000/runs/1"
     items = langfuse.datasets["tool-gate-labels"]
     assert len(items) == 9 and next(i for i in items if i["id"] == "s9-vendor-spend-feed")["expected_output"]["known_miss"]
     [run] = langfuse.experiments
-    assert run["run_name"] == "mock-review-v1-test" and run["max_concurrency"] == 1 and run["metadata"] == {"prompt_version": "review-v1"}
+    assert run["run_name"] == "mock-review-v1-test" and run["max_concurrency"] == 1 and run["metadata"] == {"prompt_version": "review-v2"}
     assert [(r["item"], r["output"]["tier"]) for r in run["results"]][:2] == [("s1-finance-gl-cleaner", "Tier 1"), ("s2-ap-vendor-sync", "Blocked")]
     scores = {r["item"]: {s["name"]: s["value"] for s in r["scores"] if s["name"] == "tier_correct"} for r in run["results"]}
     assert scores["s9-vendor-spend-feed"] == {"tier_correct": False} and scores["s2-ap-vendor-sync"] == {"tier_correct": True}

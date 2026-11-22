@@ -153,8 +153,9 @@ class LayerStat(BaseModel):
 
 
 class Citation(BaseModel):
-    location: str  # file:line
+    location: str  # file:line, as found in the tool
     quote: str  # exact text found at that line
+    reported_location: str | None = None  # what the model said, when the line had to be corrected
 
 
 class AiFinding(BaseModel):
