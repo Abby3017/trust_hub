@@ -1,0 +1,13 @@
+{
+  "nodes": [
+    {"name": "Month end", "type": "n8n-nodes-base.scheduleTrigger", "parameters": {}},
+    {"name": "Fetch accruals", "type": "n8n-nodes-base.httpRequest", "parameters": {"method": "GET", "url": "https://erp.northwind.example/api/accruals"}},
+    {"name": "Wait for approval", "type": "n8n-nodes-base.wait", "parameters": {}},
+    {"name": "Post accrual journals", "type": "n8n-nodes-base.httpRequest", "parameters": {"method": "POST", "url": "https://erp.northwind.example/api/journals"}}
+  ],
+  "connections": {
+    "Month end": {"main": [[{"node": "Fetch accruals", "type": "main", "index": 0}]]},
+    "Fetch accruals": {"main": [[{"node": "Wait for approval", "type": "main", "index": 0}]]},
+    "Wait for approval": {"main": [[{"node": "Post accrual journals", "type": "main", "index": 0}]]}
+  }
+}

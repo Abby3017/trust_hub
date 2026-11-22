@@ -19,11 +19,14 @@ def load_submission(folder: Path) -> Submission:
     except (yaml.YAMLError, ValidationError) as exc:
         raise IntakeError(f"{manifest_path}: invalid manifest: {exc}") from exc
 
-    files = {
-        str(p.relative_to(folder)): p.read_text()
-        for p in sorted(folder.rglob("*"))
-        if p.is_file() and p.name != MANIFEST_FILE
-    }
+    try:
+        files = {
+            str(p.relative_to(folder)): p.read_text()
+            for p in sorted(folder.rglob("*"))
+            if p.is_file() and p.name != MANIFEST_FILE
+        }
+    except UnicodeDecodeError as exc:
+        raise IntakeError(f"{folder}: a file is not text, so it cannot be checked ({exc.reason})") from exc
     if manifest.artifact_file not in files:
         raise IntakeError(f"{folder}: missing {manifest.artifact_file} for a {manifest.type} tool")
     return Submission(manifest=manifest, files=files)

@@ -1,0 +1,9 @@
+name: accrual-push-with-approval
+type: workflow
+owner: priya.n
+team: finance
+purpose: Posts month-end accrual journals to the ERP, but only after a manager approves the batch.
+data_class: confidential
+connectors: [oracle-erp-read, oracle-erp-write]
+writes: [oracle-erp-write]
+regions: [uk, eu]

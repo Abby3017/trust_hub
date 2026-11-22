@@ -54,5 +54,17 @@
         "quote": "mail.sendmail(\"timesheets@northwind.example\", managers[t[\"person_id\"]]"
       }
     }
+  ],
+  "staff-cost-exporter": [
+    {
+      "kind": "personal_data",
+      "severity": "medium",
+      "claim": "Manifest says the tool handles no personal data",
+      "actual": "It reads the HR roster, which lists named employees, and sends rows to an outside site",
+      "citation": {
+        "location": "main.py:7",
+        "quote": "requests.get(\"https://hr.northwind.example/api/roster\""
+      }
+    }
   ]
 }

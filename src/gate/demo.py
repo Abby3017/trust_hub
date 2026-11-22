@@ -1,5 +1,8 @@
 """Sample data and scripted state for the recorded demo. Usage and fork numbers here are SAMPLE data, not measurements."""
 import json
+import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Literal
 
@@ -7,7 +10,9 @@ from pydantic import BaseModel, Field
 
 from gate.app import build_service
 from gate.llm_review import make_reviewer
-from gate.models import Decision
+from gate.intake import load_submission
+from gate.models import Decision, Manifest, SimilarTool
+from gate.service import CheckResult, GateService
 from gate.store import StoredSubmission
 
 DEMO_APPROVED = ["s4-timesheet-anomaly", "s7-board-pack-summariser"]  # reviewed and approved in the scripted state
@@ -69,3 +74,28 @@ def reset_demo(data_dir: Path, db_path: Path) -> dict[str, str]:
     for name in DEMO_REJECTED:
         service.review(checked[name].id, "rejected", "demo.setup", "scripted demo state")
     return {item.manifest.name: display_status(item) for item in store.all()}
+
+
+@contextmanager
+def _folder(files: dict[str, bytes]) -> Iterator[Path]:
+    """Uploaded files -> a temporary submission folder. Only the file's own name is used, so a name can never escape it."""
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, data in files.items():
+            (Path(tmp) / Path(name).name).write_bytes(data)
+        yield Path(tmp)
+
+
+def preview_upload(files: dict[str, bytes]) -> Manifest:
+    with _folder(files) as folder:
+        return load_submission(folder).manifest
+
+
+def similar_upload(service: GateService, files: dict[str, bytes]) -> tuple[Manifest, list[SimilarTool]]:
+    """Before pushing: what is already in the catalogue? Records nothing."""
+    with _folder(files) as folder:
+        return service.similar(folder)
+
+
+def submit_upload(service: GateService, files: dict[str, bytes]) -> CheckResult:
+    with _folder(files) as folder:
+        return service.check(folder)

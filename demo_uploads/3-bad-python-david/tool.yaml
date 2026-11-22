@@ -1,0 +1,13 @@
+name: staff-cost-exporter
+type: code
+language: python
+entrypoint: main.py
+owner: david.c
+team: project-controls
+purpose: Exports project staff costs to a spreadsheet for the project manager. Read-only.
+data_class: internal
+personal_data: false
+connectors: [oracle-erp-read]
+regions: [us, uk, eu]
+privacy:
+  data_location: us

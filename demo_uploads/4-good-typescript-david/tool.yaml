@@ -1,0 +1,10 @@
+name: risk-register-reader
+type: code
+language: typescript
+entrypoint: main.ts
+owner: david.c
+team: project-controls
+purpose: Lists the risk register items added to the project SharePoint site this week, by owner. Read-only.
+data_class: internal
+connectors: [sharepoint-read]
+regions: [us, uk, eu]
