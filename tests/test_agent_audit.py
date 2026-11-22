@@ -200,3 +200,16 @@ def test_the_judges_own_call_is_logged_so_its_cost_is_visible(tmp_path):
     service.seed(DATA / "catalogue_seed")
     sid = service.check(S1).id
     assert "audit" in calls_of(service, sid)  # logged for cost; listed by the CLI, left out of the audit box
+
+
+def test_a_fix_request_is_one_trace_holding_the_advice_the_audit_and_their_scores(tmp_path, langfuse):  # noqa: F811
+    service, _, _, _ = service_with(tmp_path, LlmAdvice=fix_answer(ids=("F1", "F2")))
+    result = submit_upload(service, BAD_PYTHON)
+    langfuse.observations.clear()
+    langfuse.scores.clear()
+    service.advise(result.id)
+    names = langfuse.names()
+    assert names[0] == "gate.advise" and "agent:fix" in names and "llm:fix" in names and "agent:audit" in names  # all under the advise trace
+    root = langfuse.observations[0]
+    assert root.kwargs["name"] == "gate.advise" and root.updates[-1]["output"]["audit"] == ["warning"]
+    assert {s["name"] for s in langfuse.scores} == {"scope_ok", "grounded", "agents_in_scope"}

@@ -193,11 +193,14 @@ class GateService:
             raise GateError("the AI agents are switched off")
         item = self._store.get(sid)
         sub = Submission(manifest=item.manifest, files=item.files)
-        with bound(sid):
+        m = item.manifest
+        # Its own trace, in the same Langfuse session as the check: the advice, its audit and their scores all live together.
+        with tracing.trace("gate.advise", session_id=sid, tags=[m.team, m.type], metadata={"tool": m.name, "version": m.version}, user_id=m.owner) as t, bound(sid):
+            t.update(input={"tool": m.name, "findings": [f.id for f in item.decision.findings if f.severity >= Severity.MEDIUM]})
             advice = self._agents.advise.run(sub, item.decision, sid)
             fix = self._agents.log.latest(sid, "fix")
-            if fix:
-                self._agents.judge.audit(sub, sid, trace_id=item.decision.trace_id, only=[fix])
+            audited = self._agents.judge.audit(sub, sid, trace_id=t.trace_id, only=[fix]) if fix else []
+            t.update(output={"steps": len(advice.steps), "source": advice.source, "audit": [c.audit.status for c in audited]})
             return advice
 
     def agent_calls(self, sid: str) -> list[AgentCall]:
