@@ -6,6 +6,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
+from gate import tracing
 from gate.ai_review import MockAiReviewer, ReviewResponse, Reviewer
 from gate.models import AiFinding, Citation, Facts, Submission
 from gate.observability import emit
@@ -66,17 +67,20 @@ class OpenAIReviewer:
             import openai
 
             self._client = openai.OpenAI()
-        completion = self._client.chat.completions.parse(model=self._model, messages=build_messages(sub), response_format=LlmReview)
-        message = completion.choices[0].message
-        if message.parsed is None:
-            raise RuntimeError(f"no usable answer from {self._model}: {message.refusal or completion.choices[0].finish_reason}")
-        usage = completion.usage
-        tokens_in, tokens_out = (usage.prompt_tokens, usage.completion_tokens) if usage else (0, 0)
-        cost = round((tokens_in * self._prices[0] + tokens_out * self._prices[1]) / 1_000_000, 6) if self._prices else None
-        findings = [
-            AiFinding(kind=f.kind, severity=f.severity, claim=f.claim, actual=f.actual, citation=Citation(location=f"{f.file}:{f.line}", quote=f.quote))
-            for f in message.parsed.findings
-        ]
+        messages = build_messages(sub)
+        with tracing.span("llm:review", as_type="generation", model=self._model, input=messages, metadata={"prompt_version": PROMPT_VERSION}) as call:
+            completion = self._client.chat.completions.parse(model=self._model, messages=messages, response_format=LlmReview)
+            message = completion.choices[0].message
+            if message.parsed is None:
+                raise RuntimeError(f"no usable answer from {self._model}: {message.refusal or completion.choices[0].finish_reason}")
+            usage = completion.usage
+            tokens_in, tokens_out = (usage.prompt_tokens, usage.completion_tokens) if usage else (0, 0)
+            cost = round((tokens_in * self._prices[0] + tokens_out * self._prices[1]) / 1_000_000, 6) if self._prices else None
+            findings = [
+                AiFinding(kind=f.kind, severity=f.severity, claim=f.claim, actual=f.actual, citation=Citation(location=f"{f.file}:{f.line}", quote=f.quote))
+                for f in message.parsed.findings
+            ]
+            call.update(output=[f.model_dump(mode="json") for f in findings], usage_details={"input": tokens_in, "output": tokens_out}, cost_details={"total": cost} if cost is not None else None)
         return ReviewResponse(findings=findings, layer=self.layer, model=self._model, input_tokens=tokens_in, output_tokens=tokens_out, cost_usd=cost)
 
 
@@ -96,12 +100,15 @@ class CachedReviewer:
     def review(self, sub: Submission, facts: Facts) -> ReviewResponse:
         path = self._path(sub)
         if path.exists():
-            return ReviewResponse.model_validate_json(path.read_text()).model_copy(update={"cache_hit": True, "cost_usd": 0.0})
+            with tracing.span("ai-review:cache-hit", metadata={"cache_key": path.stem, "model": self._model, "prompt_version": PROMPT_VERSION}):
+                return ReviewResponse.model_validate_json(path.read_text()).model_copy(update={"cache_hit": True, "cost_usd": 0.0})
         if self._live is not None:
             try:
                 response = self._live.review(sub, facts)
             except Exception as exc:  # any live failure: say so in the log and fall back, never crash the gate
                 emit("ai_review_fallback", tool=sub.manifest.name, error=f"{type(exc).__name__}: {exc}")
+                with tracing.span("ai-review:fallback-to-mock", level="WARNING", status_message=f"{type(exc).__name__}: {exc}"):
+                    pass
             else:
                 self._dir.mkdir(parents=True, exist_ok=True)
                 path.write_text(response.model_dump_json(indent=2))

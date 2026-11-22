@@ -10,8 +10,9 @@ from gate.ai_review import AiReview
 from gate.audit import AuditLog
 from gate.errors import ReviewError
 from gate.intake import load_submission
-from gate.models import Decision, Finding, LayerStat, Manifest, Severity, SimilarTool
-from gate.observability import emit
+from gate.models import Decision, Finding, LayerStat, Manifest, Severity, SimilarTool, Submission
+from gate import tracing
+from gate.observability import bound, emit
 from gate.overrides import overrides_from
 from gate.pipeline import AnalysisPipeline
 from gate.policy import Policy
@@ -75,11 +76,17 @@ class GateService:
         return results
 
     def check(self, folder: Path) -> CheckResult:
-        start = time.perf_counter()
         sub = load_submission(folder)
         m = sub.manifest
         sid = uuid.uuid4().hex[:8]
-        self._audit.record(sid, "submitted", {"tool": m.name, "version": m.version, "type": m.type, "language": m.language, "team": m.team})
+        with tracing.trace("gate.check", session_id=sid, tags=[m.team, m.type], metadata={"tool": m.name, "version": m.version}) as t, bound(sid):
+            return self._check(sub, sid, t)
+
+    def _check(self, sub: Submission, sid: str, t: tracing.Handle) -> CheckResult:
+        start = time.perf_counter()
+        m = sub.manifest
+        trace_ref = {"trace_id": t.trace_id} if t.trace_id else {}  # links this audit row to its Langfuse trace
+        self._audit.record(sid, "submitted", {"tool": m.name, "version": m.version, "type": m.type, "language": m.language, "team": m.team, **trace_ref})
 
         facts, layers = self._pipeline.run(sub)
         decision = self._rules.evaluate(m, facts, self._policy)
@@ -95,9 +102,16 @@ class GateService:
         overrides = overrides_from(verified)  # facts the tool's own code contradicts, already citation-checked
         for override in overrides:
             self._audit.record(sid, "fact_overridden", {"tool": m.name, "field": override.field, "location": override.location, "rule": override.rule})
-        findings += self._after_overrides(m, overrides, lambda x: evaluate_regions(x, self._packs))
-        findings += self._after_overrides(m, overrides, lambda x: evaluate_policies(x, facts, self._policies))
-        similar = self._similarity.find(sub, self._store.catalogue())
+        with tracing.span("country-law") as step:
+            law = self._after_overrides(m, overrides, lambda x: evaluate_regions(x, self._packs))
+            step.update(output={"regions": m.regions, "rules": [f.rule for f in law]})
+        with tracing.span("company-and-team-policy") as step:
+            policy = self._after_overrides(m, overrides, lambda x: evaluate_policies(x, facts, self._policies))
+            step.update(output={"applied": [p.name for p in applicable(m.team, self._policies)], "rules": [f.rule for f in policy]})
+        findings += law + policy
+        with tracing.span("duplicate-check") as step:
+            similar = self._similarity.find(sub, self._store.catalogue())
+            step.update(output=[{"name": x.name, "level": x.level, "score": x.score} for x in similar])
         decision = decision.model_copy(
             update={
                 "findings": _number(findings),
@@ -105,6 +119,7 @@ class GateService:
                 "similar": similar,
                 "ai_layer": ai.layer if ai else None,
                 "policies": [p.name for p in applicable(m.team, self._policies)],
+                "trace_id": t.trace_id,
             }
         )
 
@@ -122,8 +137,10 @@ class GateService:
                 "ai": ai.model_dump() if ai else None,
                 "layers": [s.model_dump() for s in layers],
                 "total_ms": round((time.perf_counter() - start) * 1000, 2),
+                **trace_ref,
             },
         )
+        t.update(output={"decision": decision.summary(), "checks": {c.name: c.status for c in decision.checks()}, "findings": [f"{f.id} {f.severity.label} {f.rule}" for f in decision.findings]})
         return CheckResult(id=sid, manifest=m, decision=decision, layers=layers, ai=ai)
 
     @staticmethod
@@ -158,6 +175,7 @@ class GateService:
             "severity_changed",
             {"tool": item.manifest.name, "finding": finding_id, "rule": finding.rule, "from": finding.severity.label, "to": severity.label, "reviewer": reviewer, "reason": reason, "tier": decision.tier.label},
         )
+        tracing.score(item.decision.trace_id, "severity_changed", f"{finding.rule}: {finding.severity.label} -> {severity.label} by {reviewer}", data_type="TEXT", comment=reason)
         return decision
 
     def review(self, sid: str, outcome: Literal["approved", "rejected"], reviewer: str, comment: str = "") -> None:
@@ -168,3 +186,4 @@ class GateService:
             raise ReviewError(f"{sid} is {reason}")
         self._store.set_status(sid, outcome)
         self._audit.record(sid, "reviewed", {"tool": item.manifest.name, "reviewer": reviewer, "outcome": outcome, "tier": item.decision.tier.label, "comment": comment})
+        tracing.score(item.decision.trace_id, "reviewer_outcome", outcome, comment=f"{reviewer}: {comment}" if comment else reviewer)

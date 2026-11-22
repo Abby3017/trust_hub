@@ -5,6 +5,7 @@ from typing import Protocol
 
 from pydantic import BaseModel
 
+from gate import tracing
 from gate.citations import verify
 from gate.models import AiFinding, Facts, Finding, LayerStat, Ref, Submission
 from gate.observability import emit
@@ -61,9 +62,14 @@ class AiReview:
 
     def run(self, sub: Submission, facts: Facts) -> AiReviewResult:
         start = time.perf_counter()
-        response = self._reviewer.review(sub, facts)
-        verified, dropped = verify(sub, response.findings)
-        layer = response.layer
+        with tracing.span("ai-review") as step:
+            response = self._reviewer.review(sub, facts)
+            verified, dropped = verify(sub, response.findings)
+            layer = response.layer
+            step.update(
+                output={"reviewer": layer, "model": response.model, "cached": response.cache_hit, "verified": [f.citation.location for f in verified], "dropped (citation did not check out)": [f.citation.location for f in dropped]},
+                metadata={"tokens": response.input_tokens + response.output_tokens, "cost_usd": response.cost_usd},
+            )
         findings = [
             Finding(
                 check="ai",

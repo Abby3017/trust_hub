@@ -2,6 +2,7 @@ import time
 
 from gate.analyzers.base import Analyzer
 from gate.models import Facts, LayerStat, Submission
+from gate import tracing
 from gate.observability import emit
 
 
@@ -18,8 +19,10 @@ class AnalysisPipeline:
             if not analyzer.applies_to(sub):
                 continue
             start = time.perf_counter()
-            facts = analyzer.analyze(sub)
-            findings = sum(len(getattr(facts, name)) for name in Facts.model_fields)
+            with tracing.span(f"analyzer:{analyzer.layer}") as step:
+                facts = analyzer.analyze(sub)
+                findings = sum(len(getattr(facts, name)) for name in Facts.model_fields)
+                step.update(output={name: [f"{r.value} @ {r.location}" for r in getattr(facts, name)] for name in Facts.model_fields if getattr(facts, name)})
             stat = LayerStat(layer=analyzer.layer, duration_ms=round((time.perf_counter() - start) * 1000, 2), findings=findings)
             emit("layer_done", tool=sub.manifest.name, **stat.model_dump())
             parts.append(facts)

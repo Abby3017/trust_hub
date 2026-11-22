@@ -259,6 +259,7 @@ class Decision(BaseModel):
     regions: list[str] = Field(default_factory=list)  # regions the tool is meant for
     similar: list[SimilarTool] = Field(default_factory=list)
     ai_layer: str | None = None  # which reviewer ran; None when the AI review was off
+    trace_id: str | None = None  # the Langfuse trace for this check, when tracing is on
     policies: list[str] = Field(default_factory=list)  # company and team policies this tool was checked against
 
     def checks(self) -> list[CheckOutcome]:
