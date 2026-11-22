@@ -193,7 +193,8 @@ def _audit_box(item: StoredSubmission) -> None:
 
 def _evidence(item: StoredSubmission, mock: MockActivity, key: str, links: bool = True, service=None, who: str | None = None) -> None:
     m, d = item.manifest, item.decision
-    st.subheader(m.name)
+    if not (service and who and item.status == "approved" and _heading_with_value(item, service, who, key, mock)):
+        st.subheader(m.name)
     headline = _status(item) + ("" if d.summary() == display_status(item) else f" **{d.summary()}**")
     st.markdown(f"{headline} · {m.type} · v{m.version} · owner {m.owner} ({m.team})")
     st.write(f"**Use case:** {m.purpose}")
@@ -221,8 +222,6 @@ def _evidence(item: StoredSubmission, mock: MockActivity, key: str, links: bool 
         st.markdown(f"##### Forks: {len(a.forks)} ({SAMPLE})")
         for fork in a.forks:
             st.markdown(f"- **{fork.by}** ({fork.team}): {fork.note}. _{fork.status}_")
-        if service and who and item.status == "approved":
-            _value_card(item, service, who, key, mock)
         file_name, data = tool_zip(item)
         st.download_button("Download tool files (.zip)", data, file_name=file_name, mime="application/zip", key=f"download-{key}-{item.id}")
         if st.button("Fork this tool", key=f"fork-{key}-{item.id}"):
@@ -262,32 +261,30 @@ def _builder_view(who: str, items: list[StoredSubmission], service, store, mock:
         _upload_tab(who, service, store, mock)
 
 
-def _value_card(item: StoredSubmission, service, who: str, key: str, mock: MockActivity) -> None:
-    """The short version of a live tool's value that every builder may see: time and CHF saved so far, and who likes it. The detail (review time, AI cost, rates, net) is the manager's."""
+def _heading_with_value(item: StoredSubmission, service, who: str, key: str, mock: MockActivity) -> bool:
+    """The tool's name with what it has given so far on the same line: time saved, CHF so far, and likes. Someone else's tool gets a heart to click; your own shows its likes. False when there is nothing to show."""
     tool = next((t for t in service.value(usage_from(mock)).tools if t.id == item.id), None)
-    if tool is None:  # the demo was reset while this page was open: show nothing rather than crash
-        return
+    if tool is None:  # the demo was reset while this page was open: fall back to a plain heading
+        return False
     likers = service.liked_by(item.id)
-    st.markdown("##### Value")
+    name, saved, worth, hearts = st.columns([6, 1.7, 2.1, 1.1], vertical_alignment="center")
+    name.subheader(item.manifest.name)
     if tool.claimed:
-        left, right = st.columns(2)
-        left.metric("Time saved so far", f"{tool.hours_to_date:,.0f} h")
-        right.metric("Worth so far", _chf(tool.builder_chf_to_date))
-        st.caption(f"As claimed by its builder: about {_chf(tool.yearly_chf)} a year at today's use. Not checked yet.")
-    else:
-        st.caption("Its builder has not said what it saves.")
-    st.metric("Likes", len(likers))
-    if likers:
-        st.caption("Liked by " + ", ".join(likers))
+        saved.markdown(f":green-badge[:material/schedule: {tool.hours_to_date:,.0f} h saved]", help="Time this tool has saved for everyone who uses it, so far.")
+        worth.markdown(f":green-badge[:material/savings: {_chf(tool.builder_chf_to_date)} so far]", help="What that time is worth, so far.")
+    who_likes = "Liked by " + ", ".join(likers) if likers else "Nobody has liked it yet."
     if who == item.manifest.owner:
-        st.caption("This is your tool, so you cannot like it. Your colleagues can.")
-    elif st.button("Remove my like" if who in likers else "Like this tool", key=f"like-{key}-{item.id}"):
-        try:
-            service.unlike(item.id, who) if who in likers else service.like(item.id, who)
-        except GateError as exc:
-            st.error(str(exc))
-        else:
-            st.rerun()
+        hearts.markdown(f":red-badge[:material/favorite: {len(likers)}]", help=who_likes)
+    else:
+        mine = who in likers
+        if hearts.button(str(len(likers)), icon=":material/favorite:" if mine else ":material/favorite_border:", type="primary" if mine else "secondary", key=f"like-{key}-{item.id}", help=f"{who_likes}. Click to take your like back." if mine else f"{who_likes} Click to like it."):
+            try:
+                service.unlike(item.id, who) if mine else service.like(item.id, who)
+            except GateError as exc:
+                st.error(str(exc))
+            else:
+                st.rerun()
+    return True
 
 
 def _team_value(who: str, service, mock: MockActivity) -> None:

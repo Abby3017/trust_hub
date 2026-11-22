@@ -249,11 +249,14 @@ def test_a_colleague_likes_a_tool_and_everyone_sees_the_short_value(page):
     page.get_by_role("tab", name="Catalogue").click()
     page.get_by_role("combobox", name="Open a tool").click()
     page.get_by_role("option", name="gl-cleaner").first.click()
-    page.get_by_text("Worth so far").locator("visible=true").first.wait_for(timeout=10000)
-    page.get_by_role("button", name="Like this tool").click()
-    page.get_by_role("button", name="Remove my like").wait_for(timeout=10000)
-    assert "lena.h" in page.inner_text("body")  # shown among who likes it
-    shot(page, "11-liked")
+    page.get_by_role("heading", name="gl-cleaner").locator("visible=true").first.wait_for(timeout=10000)  # the page has switched to the tool
+    page.get_by_text("h saved").locator("visible=true").first.wait_for(timeout=10000)  # time saved and CHF so far sit on the heading line
+    heart = page.locator("[class*='st-key-like-catalogue-']").locator("visible=true").get_by_role("button")
+    before = int(heart.inner_text().split()[-1])  # a heart with the count and no wording
+    shot(page, "11-heading")
+    heart.click()
+    page.wait_for_function(f"document.querySelector(\"[class*='st-key-like-catalogue-']:not([hidden]) button\")?.innerText.trim().endsWith('{before + 1}')", timeout=10000)
+    shot(page, "12-liked")
     page.get_by_text("Manager", exact=True).click()
     page.wait_for_timeout(1500)
     page.get_by_role("tab", name="Value").click()

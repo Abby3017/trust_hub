@@ -229,11 +229,11 @@ def test_a_colleague_likes_a_catalogue_tool_and_takes_it_back(demo_db):
     open_catalogue_tool(at, "gl-cleaner")
     like = next(b for b in at.button if (b.key or "").startswith("like-catalogue-"))
     tool_id = like.key.removeprefix("like-catalogue-")
-    assert like.label == "Like this tool" and "lena.h" not in build_service(DATA, str(demo_db))[0].liked_by(tool_id)
+    assert like.label == "5" and like.proto.type == "secondary" and "lena.h" not in build_service(DATA, str(demo_db))[0].liked_by(tool_id)  # the heart shows the count; empty until you like it
     like.click().run()
     assert not at.exception and "lena.h" in build_service(DATA, str(demo_db))[0].liked_by(tool_id)
     undo = next(b for b in at.button if b.key == like.key)
-    assert undo.label == "Remove my like"
+    assert undo.label == "6" and undo.proto.type == "primary"  # filled once it is yours
     undo.click().run()
     assert "lena.h" not in build_service(DATA, str(demo_db))[0].liked_by(tool_id)
 
@@ -243,7 +243,7 @@ def test_you_see_no_like_button_on_your_own_tool(demo_db):
     at.sidebar.selectbox[0].set_value("maria.s").run()
     open_catalogue_tool(at, "gl-cleaner")
     assert not [b for b in at.button if (b.key or "").startswith("like-catalogue-")]
-    assert any("cannot like it" in c.value for c in at.caption)
+    assert any(":material/favorite: 5]" in m.value for m in at.markdown)  # your own tool shows its likes, as a badge you cannot click
 
 
 def test_every_builder_sees_a_short_value_but_not_the_manager_detail(demo_db):
@@ -257,3 +257,12 @@ def test_the_managers_value_tab_counts_likes(demo_db):
     at = AppTest.from_file(UI, default_timeout=60).run()
     at.sidebar.radio[0].set_value("Manager").run()
     assert not at.exception and {m.label: m.value for m in at.metric}["Likes from colleagues"] == "16"
+
+
+def test_the_heading_of_a_live_tool_carries_time_saved_worth_and_likes(demo_db):
+    at = AppTest.from_file(UI, default_timeout=60).run()
+    at.sidebar.selectbox[0].set_value("lena.h").run()
+    open_catalogue_tool(at, "gl-cleaner")
+    line = " ".join(m.value for m in at.markdown)
+    assert "h saved]" in line and "so far]" in line and "800 h saved" in line and "CHF 48,000 so far" in line  # 0.5 h x 40 people x 40 weeks, as claimed: on the heading line, with no claim wording
+    assert not any("claim" in m.value.lower() for m in at.markdown if "so far]" in m.value or "h saved]" in m.value)
