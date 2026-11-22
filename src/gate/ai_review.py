@@ -10,18 +10,26 @@ from gate.models import AiFinding, Facts, Finding, LayerStat, Ref, Submission
 from gate.observability import emit
 
 
+class ReviewResponse(BaseModel):
+    """What a reviewer returns: its findings, and what producing them cost."""
+
+    findings: list[AiFinding]
+    layer: str  # which reviewer produced it, e.g. mock-ai-review or openai-review
+    model: str = ""
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cost_usd: float | None = None  # None when no price is configured; 0.0 when served from the cache
+    cache_hit: bool = False
+
+
 class Reviewer(Protocol):
     """Compares what the builder claims with what the tool does. A real LLM reviewer implements this."""
 
-    layer: str
-
-    def review(self, sub: Submission, facts: Facts) -> list[AiFinding]: ...
+    def review(self, sub: Submission, facts: Facts) -> ReviewResponse: ...
 
 
 class MockAiReviewer:
     """Canned findings per tool name (data/mock_ai_review.json), standing in for the LLM."""
-
-    layer = "mock-ai-review"
 
     def __init__(self, responses: dict[str, list[AiFinding]]) -> None:
         self._responses = responses
@@ -31,14 +39,18 @@ class MockAiReviewer:
         raw = json.loads(path.read_text())
         return cls({name: [AiFinding.model_validate(f) for f in findings] for name, findings in raw.items()})
 
-    def review(self, sub: Submission, facts: Facts) -> list[AiFinding]:
-        return self._responses.get(sub.manifest.name, [])
+    def review(self, sub: Submission, facts: Facts) -> ReviewResponse:
+        return ReviewResponse(findings=self._responses.get(sub.manifest.name, []), layer="mock-ai-review")
 
 
 class AiReviewResult(BaseModel):
     findings: list[Finding]  # verified findings, ranked by the reviewer's severity
     dropped: list[AiFinding]  # citations that did not check out
     stat: LayerStat
+    layer: str
+    cached: bool
+    tokens: int
+    cost_usd: float | None
 
 
 class AiReview:
@@ -49,8 +61,9 @@ class AiReview:
 
     def run(self, sub: Submission, facts: Facts) -> AiReviewResult:
         start = time.perf_counter()
-        verified, dropped = verify(sub, self._reviewer.review(sub, facts))
-        layer = self._reviewer.layer
+        response = self._reviewer.review(sub, facts)
+        verified, dropped = verify(sub, response.findings)
+        layer = response.layer
         findings = [
             Finding(
                 rule=f"ai-{f.kind.replace('_', '-')}",
@@ -61,5 +74,6 @@ class AiReview:
             for f in verified
         ]
         stat = LayerStat(layer=layer, duration_ms=round((time.perf_counter() - start) * 1000, 2), findings=len(findings))
-        emit("ai_review_done", tool=sub.manifest.name, verified=len(verified), dropped=len(dropped), dropped_at=[f.citation.location for f in dropped])
-        return AiReviewResult(findings=findings, dropped=dropped, stat=stat)
+        tokens = response.input_tokens + response.output_tokens
+        emit("ai_review_done", tool=sub.manifest.name, layer=layer, model=response.model, cached=response.cache_hit, tokens=tokens, cost_usd=response.cost_usd, verified=len(verified), dropped=len(dropped), dropped_at=[f.citation.location for f in dropped])
+        return AiReviewResult(findings=findings, dropped=dropped, stat=stat, layer=layer, cached=response.cache_hit, tokens=tokens, cost_usd=response.cost_usd)

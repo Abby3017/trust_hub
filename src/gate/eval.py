@@ -5,6 +5,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field
 
+from gate.ai_review import Reviewer
 from gate.app import build_service
 from gate.models import Severity
 from gate.service import CheckResult
@@ -52,6 +53,10 @@ class EvalRow(BaseModel):
     similar_actual: str | None
     ai_verified: int
     ai_dropped: int
+    ai_layer: str | None = None
+    ai_cached: bool = False
+    ai_tokens: int = 0
+    ai_cost_usd: float | None = None
     total_ms: float
     layer_ms: dict[str, float]
 
@@ -103,6 +108,25 @@ class EvalReport(BaseModel):
         return sum(r.ai_verified for r in self.rows), sum(r.ai_dropped for r in self.rows)
 
     @property
+    def reviewers(self) -> str:
+        counts: dict[str, list[int]] = defaultdict(lambda: [0, 0])
+        for r in self.rows:
+            if r.ai_layer:
+                counts[r.ai_layer][0] += 1
+                counts[r.ai_layer][1] += r.ai_cached
+        return ", ".join(f"{layer} x{n}" + (f" ({cached} from cache)" if cached else "") for layer, (n, cached) in counts.items()) or "off"
+
+    @property
+    def ai_cost(self) -> str:
+        tokens = sum(r.ai_tokens for r in self.rows)
+        costs = [r.ai_cost_usd for r in self.rows if r.ai_cost_usd is not None]
+        if not tokens:
+            return "$0 (mock or cache)"
+        if len(costs) < sum(1 for r in self.rows if r.ai_layer) :
+            return f"{tokens:,} tokens; price not set (GATE_REVIEW_PRICE_IN/OUT)"
+        return f"${sum(costs):.4f} total, ${max(costs):.4f} max per submission ({tokens:,} tokens)"
+
+    @property
     def layer_ms(self) -> dict[str, float]:
         totals: dict[str, float] = defaultdict(float)
         for r in self.rows:
@@ -131,6 +155,8 @@ class EvalReport(BaseModel):
             ("Country-law status correct", f"{regions_ok}/{regions_n}"),
             ("Duplicate match correct", f"{dup_ok}/{dup_n}"),
             ("AI citations verified / dropped", f"{verified} / {dropped}"),
+            ("AI reviewer", self.reviewers),
+            ("AI review cost", self.ai_cost),
             ("Total time", f"{self.total_ms} ms"),
         ]
 
@@ -172,14 +198,18 @@ def _row(name: str, label: Label, result: CheckResult, ms: float) -> EvalRow:
         similar_actual=d.similar[0].name if d.similar else None,
         ai_verified=result.ai.verified if result.ai else 0,
         ai_dropped=result.ai.dropped if result.ai else 0,
+        ai_layer=result.ai.layer if result.ai else None,
+        ai_cached=result.ai.cached if result.ai else False,
+        ai_tokens=result.ai.tokens if result.ai else 0,
+        ai_cost_usd=result.ai.cost_usd if result.ai else None,
         total_ms=round(ms, 1),
         layer_ms={s.layer: s.duration_ms for s in result.layers},
     )
 
 
-def run_eval(data_dir: Path, *, ai_review: bool = True) -> EvalReport:
+def run_eval(data_dir: Path, *, ai_review: bool = True, reviewer: Reviewer | None = None) -> EvalReport:
     """Fresh in-memory database, seed catalogue, then check every submission folder against labels.json."""
-    service, _, _ = build_service(data_dir, ":memory:", ai_review=ai_review)
+    service, _, _ = build_service(data_dir, ":memory:", ai_review=ai_review, reviewer=reviewer)
     service.seed(data_dir / "catalogue_seed")
     labels = load_labels(data_dir / "labels.json")
     folders = sorted(p for p in (data_dir / "submissions").iterdir() if p.is_dir())

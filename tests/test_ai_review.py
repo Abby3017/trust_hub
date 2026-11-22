@@ -30,7 +30,8 @@ def test_unverifiable_finding_is_dropped_and_counted(parts):
     assert (result.ai.verified, result.ai.dropped) == (2, 1)
     ai = {f.evidence.location: f.severity.label for f in result.decision.findings if f.rule.startswith("ai-")}
     assert ai == {"SKILL.md:7": "High", "SKILL.md:9": "Blocker"}  # ranked, so the reviewer sees the worst first
-    assert audit.events(result.id)[1]["payload"]["ai"] == {"verified": 2, "dropped": 1}
+    ai = next(e for e in audit.events(result.id) if e["event"] == "checked")["payload"]["ai"]
+    assert (ai["verified"], ai["dropped"], ai["layer"], ai["cached"]) == (2, 1, "mock-ai-review", False)
 
 
 def test_tools_the_mock_knows_nothing_about_get_no_ai_findings(parts):

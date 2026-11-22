@@ -23,6 +23,10 @@ from gate.store import SubmissionStore
 class AiSummary(BaseModel):
     verified: int
     dropped: int  # findings whose citation did not check out
+    layer: str = ""  # which reviewer answered
+    cached: bool = False
+    tokens: int = 0
+    cost_usd: float | None = None  # None: no price configured; 0.0: served from the cache
 
 
 class CheckResult(BaseModel):
@@ -84,7 +88,7 @@ class GateService:
             verified = review.findings
             findings += verified
             layers.append(review.stat)
-            ai = AiSummary(verified=len(verified), dropped=len(review.dropped))
+            ai = AiSummary(verified=len(verified), dropped=len(review.dropped), layer=review.layer, cached=review.cached, tokens=review.tokens, cost_usd=review.cost_usd)
         findings += self._region_findings(sid, m, verified)
         similar = self._similarity.find(sub, self._store.catalogue())
         decision = decision.model_copy(update={"findings": _number(findings), "regions": m.regions, "similar": similar})

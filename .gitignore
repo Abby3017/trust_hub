@@ -3,6 +3,7 @@ __pycache__/
 .pytest_cache/
 gate.db
 gate.log
+.env
 # Working notes and the iteration history stay on this machine. What the case asks you to submit
 # lives in submission/, which IS tracked.
 docs/

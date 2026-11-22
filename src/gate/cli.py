@@ -2,8 +2,11 @@ import argparse
 from pathlib import Path
 
 from gate.app import build_service
+from dotenv import load_dotenv
+
 from gate.errors import GateError
 from gate.eval import run_eval
+from gate.llm_review import make_reviewer
 from gate.models import Decision, Manifest, Severity, SimilarTool
 from gate.observability import configure
 from gate.regions import load_packs, verify_sources
@@ -53,7 +56,8 @@ def _print_decision(m: Manifest, d: Decision) -> None:
 def _print_check(result: CheckResult) -> None:
     _print_decision(result.manifest, result.decision)
     if result.ai:
-        print(f"AI review: {result.ai.verified} verified finding(s), {result.ai.dropped} dropped (citation did not check out)")
+        cached = ", from cache" if result.ai.cached else ""
+        print(f"AI review ({result.ai.layer}{cached}): {result.ai.verified} verified finding(s), {result.ai.dropped} dropped (citation did not check out)")
     print("Layers: " + ", ".join(f"{s.layer} {s.duration_ms}ms" for s in result.layers))
     print(f"Submission id: {result.id}")
 
@@ -63,6 +67,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--data", type=Path, default=Path("data"), help="folder with org.json, connectors.json, policy-packs/")
     p.add_argument("--db", default="gate.db")
     p.add_argument("--log-file", type=Path, default=Path("gate.log"))
+    p.add_argument("--offline", action="store_true", help="never call OpenAI; replay cached reviews, else use the mock")
     sub = p.add_subparsers(dest="command", required=True)
 
     sub.add_parser("check", help="analyse a submission folder").add_argument("folder", type=Path)
@@ -94,8 +99,10 @@ def _parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
+    load_dotenv()  # OPENAI_API_KEY and friends from .env
     configure(args.log_file)
-    service, store, audit = build_service(args.data, args.db)
+    reviewer = make_reviewer(args.data, offline=args.offline)
+    service, store, audit = build_service(args.data, args.db, reviewer=reviewer)
     try:
         if args.command == "check":
             _print_check(service.check(args.folder))
@@ -117,7 +124,7 @@ def main(argv: list[str] | None = None) -> int:
             service.review(args.id, args.outcome, args.by, args.comment)
             print(f"{args.id}: {args.outcome}")
         elif args.command == "eval":
-            report = run_eval(args.data)
+            report = run_eval(args.data, reviewer=reviewer)
             args.out.write_text(report.to_markdown())
             print(report.to_markdown())
             print(f"Written to {args.out}")
