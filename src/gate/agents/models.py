@@ -38,3 +38,23 @@ class AgentCall(BaseModel):
     trace_id: str | None = None
     observation_id: str | None = None
     audit: AuditVerdict | None = None
+
+
+class FixStep(BaseModel):
+    """One piece of advice: which findings it covers, what is wrong, how to fix it, how to check."""
+
+    finding_ids: list[str]
+    problem: str
+    how_to_fix: str
+    example: str = ""
+    how_to_verify: str = ""
+    from_hint: bool = False  # the standard guidance for the rule: used offline, or to cover a finding the AI skipped
+
+
+class FixAdvice(BaseModel):
+    """What to change to get a tool through the gate. Guidance for the person; it never edits the tool."""
+
+    summary: str
+    steps: list[FixStep]
+    source: Literal["live", "cache", "mock"]
+    model: str = ""

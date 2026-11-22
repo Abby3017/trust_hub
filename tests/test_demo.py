@@ -200,3 +200,19 @@ def test_checking_before_pushing_also_shows_the_comparison(demo_db, monkeypatch)
     press(at, "1. Check")
     assert not at.exception and any(m.value == "##### AI comparison (advisory)" for m in at.markdown)
     assert any(e.label.startswith("sharepoint-weekly-digest:") for e in at.expander)
+
+
+def test_the_fix_box_appears_on_a_blocked_tool_and_the_button_shows_the_guidance(demo_db, monkeypatch):
+    at = upload_app(monkeypatch, "5-bad-typescript-priya", "priya.n")
+    press(at, "2. Submit")
+    assert not at.exception and any(m.value == "##### How to fix (AI)" for m in at.markdown)
+    next(b for b in at.button if (b.key or "").startswith("advise-")).click().run()
+    assert not at.exception
+    assert any("standard guidance (no AI call)" in c.value for c in at.caption)
+    assert any(e.label.startswith("F1: ") for e in at.expander) and any("How to fix:" in m.value for e in at.expander for m in e.markdown)
+
+
+def test_a_clean_tool_has_no_fix_box(demo_db, monkeypatch):
+    at = upload_app(monkeypatch, "1-good-skill-priya", "priya.n")
+    press(at, "2. Submit")
+    assert not at.exception and not any(m.value == "##### How to fix (AI)" for m in at.markdown)

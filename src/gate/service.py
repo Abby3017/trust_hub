@@ -6,10 +6,12 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+from gate.agents.models import FixAdvice
+from gate.agents.advise import AdviceAgent
 from gate.agents.suite import AgentSuite
 from gate.ai_review import AiReview
 from gate.audit import AuditLog
-from gate.errors import ReviewError
+from gate.errors import GateError, ReviewError
 from gate.intake import load_submission
 from gate.models import Decision, Finding, LayerStat, Manifest, Severity, SimilarTool, SimilarVerdict, Submission
 from gate import tracing
@@ -172,6 +174,19 @@ class GateService:
                     known.add((f.region, f.rule))
                     findings.append(f.model_copy(update={"triggered_by": f"AI-verified code fact @ {override.location}"}))
         return findings
+
+    def advise(self, sid: str) -> FixAdvice:
+        """Ask the fix agent how to fix this tool's problems. Guidance for the person; it changes nothing."""
+        if not self._agents:
+            raise GateError("the AI agents are switched off")
+        item = self._store.get(sid)
+        with bound(sid):
+            return self._agents.advise.run(Submission(manifest=item.manifest, files=item.files), item.decision, sid)
+
+    def advice(self, sid: str) -> FixAdvice | None:
+        """The fix advice already asked for, if any."""
+        call = self._agents.log.latest(sid, "fix") if self._agents else None
+        return AdviceAgent.from_call(call, self._store.get(sid).decision) if call else None
 
     def set_severity(self, sid: str, finding_id: str, severity: Severity, reviewer: str, reason: str) -> Decision:
         """The reviewer's call: re-rank one finding. Always logged with a reason."""

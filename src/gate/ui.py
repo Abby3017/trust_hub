@@ -137,6 +137,30 @@ def _compare_box(verdicts: list[SimilarVerdict]) -> None:
                 st.markdown(f"**What to do:** {v.how_to_reuse}")
 
 
+def _advice_box(item: StoredSubmission, key: str) -> None:
+    """The fix agent's guidance: what is wrong and how to fix it, for the person to act on. It never edits the tool."""
+    if not any(f.severity >= Severity.MEDIUM for f in item.decision.findings):
+        return
+    service, _, _ = _backend()
+    st.markdown("##### How to fix (AI)")
+    advice = service.advice(item.id)
+    if advice is None:
+        st.caption("Ask the fix agent what to change. It explains each problem and how to fix it; it never edits your tool.")
+        if st.button("Suggest how to fix", key=f"advise-{key}-{item.id}"):
+            advice = service.advise(item.id)
+    if advice is None:
+        return
+    st.caption("Written by: " + ("standard guidance (no AI call)" if advice.source == "mock" else f"{advice.model} ({advice.source})") + ". Guidance only.")
+    st.markdown(f"**{advice.summary}**")
+    for step in advice.steps:
+        with st.expander(f"{', '.join(step.finding_ids)}: {step.problem}"):
+            st.markdown(f"**How to fix:** {step.how_to_fix}")
+            if step.example:
+                st.code(step.example)
+            if step.how_to_verify:
+                st.markdown(f"**Check it is fixed:** {step.how_to_verify}")
+
+
 def _evidence(item: StoredSubmission, mock: MockActivity, key: str, links: bool = True) -> None:
     m, d = item.manifest, item.decision
     st.subheader(m.name)
@@ -151,6 +175,7 @@ def _evidence(item: StoredSubmission, mock: MockActivity, key: str, links: bool 
             st.markdown(f"{n}. {CHECK_DOT[check.key]} **{check.name}** :{CHECK_COLOUR[check.status]}-badge[{check.status}] {check.detail}")
         st.markdown("##### Findings")
         _findings(d.findings)
+        _advice_box(item, key)
         if d.similar:
             st.markdown("##### Similar tools already in the catalogue (advisory)")
             _similar_list(d.similar, key, links)

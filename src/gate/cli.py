@@ -46,6 +46,19 @@ def _details(f: Finding) -> None:
         print(f"        Owner: {f.policy.owner} (version {f.policy.version}, {f.policy.status})")
 
 
+def _print_advice(name: str, advice) -> None:
+    how = f"model {advice.model}, {advice.source}" if advice.source != "mock" else "standard guidance, no AI call"
+    print(f"How to fix {name} ({how}):")
+    print(f"  {advice.summary}")
+    for n, s in enumerate(advice.steps, 1):
+        print(f"  {n}. [{', '.join(s.finding_ids)}] {s.problem}")
+        print(f"     fix: {s.how_to_fix}")
+        if s.example:
+            print("     example:\n" + "\n".join(f"       {line}" for line in s.example.splitlines()))
+        if s.how_to_verify:
+            print(f"     check: {s.how_to_verify}")
+
+
 VERDICT_LABEL = {"same-job": "SAME JOB", "partial-overlap": "PARTIAL OVERLAP", "different": "DIFFERENT"}
 ACTION_LABEL = {"reuse": "reuse it", "extend": "extend it", "separate": "publish separately"}
 
@@ -108,6 +121,7 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_parser("seed", help="load a folder of tools into the catalogue").add_argument("folder", type=Path)
     sub.add_parser("compare", help="before pushing: the similar tools, plus the compare agent's read of up to 10 of them").add_argument("folder", type=Path)
     sub.add_parser("show", help="show a checked submission").add_argument("id")
+    sub.add_parser("advise", help="ask the fix agent how to fix a checked tool's problems").add_argument("id")
 
     sev = sub.add_parser("severity", help="change the severity of a finding (reviewer's call)")
     sev.add_argument("id")
@@ -157,6 +171,8 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "seed":
             for r in service.seed(args.folder):
                 print(f"{r.manifest.name}: {r.decision.tier.label}" + ("" if r.decision.block_reason is None else "  (not approved)"))
+        elif args.command == "advise":
+            _print_advice(store.get(args.id).manifest.name, service.advise(args.id))
         elif args.command == "show":
             item = store.get(args.id)
             _print_decision(item.manifest, item.decision)
