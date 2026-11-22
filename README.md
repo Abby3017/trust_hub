@@ -10,7 +10,7 @@ Plans, research notes and the iteration history live in `docs/`, which is git-ig
 
 ```bash
 uv run --python 3.12 pytest                                   # tests
-export PYTHONPATH=src
+# `gate` is installed by uv, so no PYTHONPATH is needed: use `uv run python -m gate ...` (or `uv run gate ...`)
 python -m gate seed data/catalogue_seed                       # load the 5 seed tools into the catalogue
 python -m gate similar data/submissions/s1-finance-gl-cleaner # before pushing: is something like this already there?
 python -m gate check data/submissions/s3-accrual-push         # analyse a submission folder
