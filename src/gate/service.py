@@ -1,5 +1,6 @@
 import time
 import uuid
+from collections.abc import Callable
 from pathlib import Path
 from typing import Literal
 
@@ -16,6 +17,7 @@ from gate.pipeline import AnalysisPipeline
 from gate.policy import Policy
 from gate.regions import RegionPack, evaluate_regions
 from gate.rules import RuleSet
+from gate.team_policy import PolicyPack, applicable, evaluate_policies
 from gate.similarity import SimilarityFinder
 from gate.store import SubmissionStore
 
@@ -44,11 +46,12 @@ def _number(findings: list[Finding]) -> list[Finding]:
 class GateService:
     """Submit -> analyse -> decide -> record; then a human ranks the findings and approves or rejects."""
 
-    def __init__(self, pipeline: AnalysisPipeline, rules: RuleSet, policy: Policy, packs: dict[str, RegionPack], store: SubmissionStore, audit: AuditLog, similarity: SimilarityFinder, ai: AiReview | None = None) -> None:
+    def __init__(self, pipeline: AnalysisPipeline, rules: RuleSet, policy: Policy, packs: dict[str, RegionPack], policies: dict[str, PolicyPack], store: SubmissionStore, audit: AuditLog, similarity: SimilarityFinder, ai: AiReview | None = None) -> None:
         self._pipeline = pipeline
         self._rules = rules
         self._policy = policy
         self._packs = packs
+        self._policies = policies
         self._store = store
         self._audit = audit
         self._similarity = similarity
@@ -89,9 +92,21 @@ class GateService:
             findings += verified
             layers.append(review.stat)
             ai = AiSummary(verified=len(verified), dropped=len(review.dropped), layer=review.layer, cached=review.cached, tokens=review.tokens, cost_usd=review.cost_usd)
-        findings += self._region_findings(sid, m, verified)
+        overrides = overrides_from(verified)  # facts the tool's own code contradicts, already citation-checked
+        for override in overrides:
+            self._audit.record(sid, "fact_overridden", {"tool": m.name, "field": override.field, "location": override.location, "rule": override.rule})
+        findings += self._after_overrides(m, overrides, lambda x: evaluate_regions(x, self._packs))
+        findings += self._after_overrides(m, overrides, lambda x: evaluate_policies(x, facts, self._policies))
         similar = self._similarity.find(sub, self._store.catalogue())
-        decision = decision.model_copy(update={"findings": _number(findings), "regions": m.regions, "similar": similar})
+        decision = decision.model_copy(
+            update={
+                "findings": _number(findings),
+                "regions": m.regions,
+                "similar": similar,
+                "ai_layer": ai.layer if ai else None,
+                "policies": [p.name for p in applicable(m.team, self._policies)],
+            }
+        )
 
         self._store.add(sid, m, decision, sub.files)
         self._audit.record(
@@ -102,6 +117,7 @@ class GateService:
                 "tier": decision.tier.label,
                 "findings": [{"id": f.id, "rule": f.rule, "severity": f.severity.label, "region": f.region} for f in decision.findings],
                 "regions": {r: decision.region_status(r) for r in decision.regions},
+                "checks": {c.name: c.status for c in decision.checks()},
                 "similar": [{"id": t.id, "level": t.level, "score": t.score} for t in similar],
                 "ai": ai.model_dump() if ai else None,
                 "layers": [s.model_dump() for s in layers],
@@ -110,15 +126,15 @@ class GateService:
         )
         return CheckResult(id=sid, manifest=m, decision=decision, layers=layers, ai=ai)
 
-    def _region_findings(self, sid: str, manifest: Manifest, verified: list[Finding]) -> list[Finding]:
-        """Country-law findings from the declaration, then again after each AI-verified correction. New findings are tagged with the code line that caused them."""
-        findings = evaluate_regions(manifest, self._packs)
+    @staticmethod
+    def _after_overrides(manifest: Manifest, overrides: list, evaluate: Callable[[Manifest], list[Finding]]) -> list[Finding]:
+        """Findings from the declaration, then again after each AI-verified correction. New findings are tagged with the code line that caused them."""
+        findings = evaluate(manifest)
         known = {(f.region, f.rule) for f in findings}
         current = manifest
-        for override in overrides_from(verified):
+        for override in overrides:
             current = override.apply(current)
-            self._audit.record(sid, "fact_overridden", {"tool": manifest.name, "field": override.field, "location": override.location, "rule": override.rule})
-            for f in evaluate_regions(current, self._packs):
+            for f in evaluate(current):
                 if (f.region, f.rule) not in known:
                     known.add((f.region, f.rule))
                     findings.append(f.model_copy(update={"triggered_by": f"AI-verified code fact @ {override.location}"}))

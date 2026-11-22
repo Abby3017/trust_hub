@@ -1,0 +1,23 @@
+# Mock policy for the demo. Status stays "draft" until the owner signs it off (reviewed_by / reviewed_on).
+scope: finance
+name: Finance team policy
+owner: Finance Controller (mock)
+version: "2026-11-22"
+status: draft
+reviewed_by: null
+reviewed_on: null
+checks:
+  - id: FIN-01
+    kind: write_class
+    severity: high
+    title: Finance tools that write to the ERP must be classed confidential or restricted
+    source: Finance Controls Policy, section 2.4 (mock)
+    requirement: A tool that posts to the ERP or any ledger must be classified confidential or restricted, so only the finance approvers can change it.
+    params: {classes: [confidential, restricted]}
+  - id: FIN-02
+    kind: llm_regions
+    severity: high
+    title: Finance data may only go to an AI model hosted in the UK or EU
+    source: Finance Controls Policy, section 5.1 (mock)
+    requirement: A finance tool that sends data to an external AI model must say where the model runs, and it must run in the UK or the EU.
+    params: {regions: [uk, eu]}

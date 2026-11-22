@@ -98,7 +98,11 @@ def test_priya_uploads_a_good_skill_and_the_page_refreshes(page):
     shot(page, "1-preview")
     submit(page)
     shot(page, "2-good-skill-result")
-    assert "Tier 0 (approvable in: US, UK, EU)" in page.inner_text("body")
+    body = page.inner_text("body")
+    assert "Tier 0 (approvable in: US, UK, EU)" in body and "Findings, most severe first" not in body
+    for name in ["Security rules", "AI review", "Country law", "Company and team policy"]:
+        assert name in body  # all four checks are listed, even though nothing was found
+    assert page.get_by_text("Passed", exact=True).count() >= 4
     assert tile(page, "Tools I built") == "3"  # the tiles refreshed after the submit
     assert page.get_by_test_id("stFileUploaderFile").count() == 0  # the box cleared for the next upload
 
@@ -121,6 +125,12 @@ def test_david_uploads_the_bad_python_tool_and_sees_where_the_law_fails(page):
     body = page.inner_text("body")
     assert "Blocked Blocked" not in body.replace("\n", " ")
     assert "[EU] Personal data goes to us" in body and "[UK] No lawful basis declared" in body
+    assert page.get_by_text("Failed", exact=True).count() >= 4  # all four checks failed
+    assert "[Policy] Writes to a system of record" in body and "[Policy] Handles personal data but is classed internal" in body
+    page.get_by_text("Which policy, and what it requires: Project Controls Handbook, section 4 (mock)").first.click()
+    page.wait_for_timeout(500)
+    shot(page, "3b-policy-expanded")
+    assert "Head of Project Controls (mock)" in page.inner_text("body")
     assert "Triggered by AI-verified code fact @ main.py:7" in body
     page.get_by_text("Which law, and what it requires: GDPR Art. 44-46").first.click()
     page.wait_for_timeout(500)

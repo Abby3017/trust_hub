@@ -106,13 +106,13 @@ def evaluate_regions(manifest: Manifest, packs: dict[str, RegionPack]) -> list[F
     for region in manifest.regions:
         pack = packs.get(region)
         if pack is None:
-            findings.append(Finding(rule="NO-PACK", severity=Severity.MEDIUM, message=f"No rules loaded for region '{region}'", region=region))
+            findings.append(Finding(check="law", rule="NO-PACK", severity=Severity.MEDIUM, message=f"No rules loaded for region '{region}'", region=region))
             continue
         for spec in pack.checks:
             if hit := CHECKS[spec.kind](manifest, pack, spec):
                 message, severity = hit
                 law = Law(pack=pack.name, pack_version=pack.version, pack_status=pack.status, ref=spec.ref, provision=spec.provision, requirement=spec.requirement, url=spec.url)
-                findings.append(Finding(rule=spec.id, severity=severity, default_severity=spec.severity, message=message, region=region, law=law))
+                findings.append(Finding(check="law", rule=spec.id, severity=severity, default_severity=spec.severity, message=message, region=region, law=law))
     return findings
 
 

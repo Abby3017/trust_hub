@@ -179,10 +179,27 @@ class Law(BaseModel):
     url: str
 
 
+class PolicyRef(BaseModel):
+    """Which company or team policy a finding rests on, and who owns it."""
+
+    pack: str
+    scope: str  # company, or a team name
+    owner: str
+    version: str
+    status: str  # draft until the owner signs it off
+    source: str  # the policy document and section
+    requirement: str
+
+
+CheckName = Literal["security", "ai", "law", "policy"]
+CHECK_TITLES: list[tuple[CheckName, str]] = [("security", "Security rules"), ("ai", "AI review"), ("law", "Country law"), ("policy", "Company and team policy")]
+
+
 class Finding(BaseModel):
     """An issue the reviewer can rank. Severity starts at the rule's default and can be changed."""
 
     id: str = ""  # F1, F2, ... within one submission
+    check: CheckName = "security"  # which of the four checks raised it
     rule: str
     severity: SeverityLevel
     default_severity: SeverityLevel | None = None
@@ -190,6 +207,7 @@ class Finding(BaseModel):
     evidence: Ref | None = None
     region: str | None = None  # set for country-law findings
     law: Law | None = None
+    policy: PolicyRef | None = None
     triggered_by: str | None = None  # set when an AI-verified fact, not the declaration, caused this finding
 
     @model_validator(mode="after")
@@ -226,11 +244,38 @@ class SimilarTool(BaseModel):
     implementation: float | None  # None when the tools are different types or languages
 
 
+class CheckOutcome(BaseModel):
+    """One of the four checks, always reported: passed, failed or not run."""
+
+    key: CheckName
+    name: str
+    status: Literal["Passed", "Failed", "Not run"]
+    detail: str = ""
+
+
 class Decision(BaseModel):
     access: list[Reason] = Field(default_factory=list)
     findings: list[Finding] = Field(default_factory=list)
     regions: list[str] = Field(default_factory=list)  # regions the tool is meant for
     similar: list[SimilarTool] = Field(default_factory=list)
+    ai_layer: str | None = None  # which reviewer ran; None when the AI review was off
+    policies: list[str] = Field(default_factory=list)  # company and team policies this tool was checked against
+
+    def checks(self) -> list[CheckOutcome]:
+        """The four checks, each reported even when it found nothing. Failed means a finding of Medium or above."""
+        outcomes = []
+        for key, name in CHECK_TITLES:
+            found = [f for f in self.findings if f.check == key]
+            counts = ", ".join(f"{n} {label}" for label in ("Blocker", "High", "Medium", "Low", "Info") if (n := sum(f.severity.label == label for f in found)))
+            if key == "ai" and self.ai_layer is None:
+                outcomes.append(CheckOutcome(key=key, name=name, status="Not run"))
+                continue
+            failed = any(f.severity >= Severity.MEDIUM for f in found)
+            detail = counts if failed else (f"{counts} (minor)" if counts else "")
+            if key == "policy" and self.policies:
+                detail = f"checked against {', '.join(self.policies)}" + (f"; {detail}" if detail else "")
+            outcomes.append(CheckOutcome(key=key, name=name, status="Failed" if failed else "Passed", detail=detail))
+        return outcomes
 
     @property
     def tier(self) -> Tier:

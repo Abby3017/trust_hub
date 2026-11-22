@@ -1,0 +1,16 @@
+# Mock policy for the demo. Status stays "draft" until the owner signs it off (reviewed_by / reviewed_on).
+scope: company                         # applies to every team
+name: Company data policy
+owner: Chief Data Officer (mock)
+version: "2026-11-22"
+status: draft
+reviewed_by: null
+reviewed_on: null
+checks:
+  - id: CO-01
+    kind: personal_data_class
+    severity: high
+    title: Tools that handle personal data must be classed confidential or restricted
+    source: Data Classification Policy, section 3.1 (mock)
+    requirement: Any tool that handles personal data must be classified confidential or restricted, so the access and retention controls for those classes apply.
+    params: {classes: [confidential, restricted]}

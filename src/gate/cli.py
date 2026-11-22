@@ -8,7 +8,7 @@ from gate.demo import reset_demo
 from gate.errors import GateError
 from gate.eval import run_eval
 from gate.llm_review import make_reviewer
-from gate.models import Decision, Manifest, Severity, SimilarTool
+from gate.models import Decision, Finding, Manifest, Severity, SimilarTool
 from gate.observability import configure
 from gate.regions import load_packs, verify_sources
 from gate.service import CheckResult
@@ -30,26 +30,38 @@ def _print_similar(found: list[SimilarTool]) -> None:
         print(f"  - {t.name}  ({t.team}, owner {t.owner}, id {t.id})  {t.level.upper().replace('-', ' ')} {t.score}  [{parts}]")
 
 
+def _details(f: Finding) -> None:
+    if f.triggered_by:
+        print(f"        Triggered by {f.triggered_by}")
+    if f.law:
+        print(f"        Fails {f.law.ref}: {f.law.provision}")
+        print(f"        It requires: {f.law.requirement}")
+        print(f"        {f.law.url}  (rule pack: {f.law.pack} {f.law.pack_version}, {f.law.pack_status})")
+    if f.policy:
+        print(f"        Breaks {f.policy.pack} ({f.policy.scope}), {f.policy.source}")
+        print(f"        It requires: {f.policy.requirement}")
+        print(f"        Owner: {f.policy.owner} (version {f.policy.version}, {f.policy.status})")
+
+
 def _print_decision(m: Manifest, d: Decision) -> None:
     print(f"{m.name} v{m.version}  [{m.type} / {m.team}]")
     print(f"Decision: {d.summary()}")
+    print("Checks:")
+    for n, check in enumerate(d.checks(), 1):
+        print(f"  {n}. {check.name}: {check.status}" + (f" ({check.detail})" if check.detail else ""))
     for r in d.access:
         print(f"  - {r.tier.label}: {r.message}")
     general = sorted((f for f in d.findings if f.region is None), key=lambda f: -f.severity)
     if general:
-        print("Findings (most severe first; High and above block):")
+        print("Findings (High and above block):")
         for f in general:
-            print(_line(f))
+            print(_line(f).replace(f.message, f"[{f.rule}] {f.message}", 1) if f.policy else _line(f))
+            _details(f)
     for region in d.regions:
         print(f"Region {region.upper()}: {d.region_status(region).upper()}")
         for f in sorted((f for f in d.findings if f.region == region), key=lambda f: -f.severity):
             print(_line(f).replace(f.message, f"[{f.rule}] {f.message}", 1))
-            if f.triggered_by:
-                print(f"        Triggered by {f.triggered_by}")
-            if f.law:
-                print(f"        Fails {f.law.ref}: {f.law.provision}")
-                print(f"        It requires: {f.law.requirement}")
-                print(f"        {f.law.url}  (rule pack: {f.law.pack} {f.law.pack_version}, {f.law.pack_status})")
+            _details(f)
     if d.similar:
         _print_similar(d.similar)
 

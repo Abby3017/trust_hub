@@ -1,0 +1,15 @@
+# Mock policy for the demo. Status stays "draft" until the owner signs it off (reviewed_by / reviewed_on).
+scope: project-controls
+name: Project controls team policy
+owner: Head of Project Controls (mock)
+version: "2026-11-22"
+status: draft
+reviewed_by: null
+reviewed_on: null
+checks:
+  - id: PC-01
+    kind: no_writes
+    severity: high
+    title: Project controls tools are read-only
+    source: Project Controls Handbook, section 4 (mock)
+    requirement: Project controls tools report on project data. They may not write to or change any system of record.

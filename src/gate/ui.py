@@ -20,6 +20,7 @@ STATUS_COLOUR = {"Approved": "green", "In review": "orange", "Blocked": "red", "
 REGION_COLOUR = {"ok": "green", "review": "orange", "blocked": "red"}
 SEVERITY_COLOUR = {"Blocker": "red", "High": "red", "Medium": "orange", "Low": "blue", "Info": "gray"}
 SAMPLE = "sample data"
+CHECK_COLOUR = {"Passed": "green", "Failed": "red", "Not run": "gray"}
 
 
 def _open_backend():
@@ -59,12 +60,15 @@ def _fork_notice() -> None:
 
 def _finding(f: Finding) -> None:
     where = f" ({f.evidence.location})" if f.evidence else ""
-    scope = f"[{f.region.upper()}] " if f.region else ""
+    scope = f"[{f.region.upper()}] " if f.region else ("[Policy] " if f.policy else "")
     st.markdown(f"**{f.id}** :{SEVERITY_COLOUR[f.severity.label]}-badge[{f.severity.label}] {scope}{f.message}{where}")
     if f.severity != f.default_severity:
         st.caption(f"Changed from {f.default_severity.label} by a reviewer")
     if f.triggered_by:
         st.caption(f"Triggered by {f.triggered_by}")
+    if f.policy:
+        with st.expander(f"Which policy, and what it requires: {f.policy.source}"):
+            st.markdown(f"**Policy:** {f.policy.pack} ({f.policy.scope}) · owner {f.policy.owner}\n\n**It requires:** {f.policy.requirement}\n\nversion {f.policy.version}, {f.policy.status} (not yet signed off by its owner)" if f.policy.status == "draft" else f"**Policy:** {f.policy.pack} ({f.policy.scope}) · owner {f.policy.owner}\n\n**It requires:** {f.policy.requirement}")
     if f.law:
         with st.expander(f"Which law, and what it requires: {f.law.ref}"):
             st.markdown(f"**Provision:** {f.law.provision}\n\n**It requires:** {f.law.requirement}\n\n[Read the text]({f.law.url}) · rule pack: {f.law.pack} {f.law.pack_version} ({f.law.pack_status})")
@@ -94,11 +98,14 @@ def _evidence(item: StoredSubmission, mock: MockActivity, key: str, links: bool 
     st.markdown(f"**Regions:** {_regions(item)}")
     left, right = st.columns([3, 2])
     with left:
-        st.markdown("##### Findings, most severe first")
-        for f in sorted(d.findings, key=lambda f: -f.severity) or []:
+        st.markdown("##### Checks")
+        for n, check in enumerate(d.checks(), 1):
+            st.markdown(f"{n}. **{check.name}** :{CHECK_COLOUR[check.status]}-badge[{check.status}] {check.detail}")
+        st.markdown("##### Findings")
+        for f in sorted(d.findings, key=lambda f: -f.severity):
             _finding(f)
         if not d.findings:
-            st.success("No findings.")
+            st.caption("No findings.")
         if d.similar:
             st.markdown("##### Similar tools already in the catalogue (advisory)")
             _similar_list(d.similar, key, links)

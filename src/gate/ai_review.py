@@ -66,6 +66,7 @@ class AiReview:
         layer = response.layer
         findings = [
             Finding(
+                check="ai",
                 rule=f"ai-{f.kind.replace('_', '-')}",
                 severity=f.severity,
                 message=f"claim: {f.claim} / actual: {f.actual}",
