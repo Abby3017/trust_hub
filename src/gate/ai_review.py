@@ -48,6 +48,10 @@ class AiReviewResult(BaseModel):
     findings: list[Finding]  # verified findings, ranked by the reviewer's severity
     dropped: list[AiFinding]  # quotes that are not in the tool
     corrected: int = 0  # verified findings whose line number the model got wrong
+    raw: list[AiFinding] = []  # exactly what the reviewer returned, before verification
+    model: str = ""
+    trace_id: str | None = None
+    observation_id: str | None = None
     stat: LayerStat
     layer: str
     cached: bool
@@ -84,4 +88,4 @@ class AiReview:
         stat = LayerStat(layer=layer, duration_ms=round((time.perf_counter() - start) * 1000, 2), findings=len(findings))
         tokens = response.input_tokens + response.output_tokens
         emit("ai_review_done", tool=sub.manifest.name, layer=layer, model=response.model, cached=response.cache_hit, tokens=tokens, cost_usd=response.cost_usd, verified=len(verified), dropped=len(dropped), dropped_at=[f.citation.location for f in dropped], line_corrected=[f"{f.citation.reported_location} -> {f.citation.location}" for f in verified if f.citation.reported_location])
-        return AiReviewResult(findings=findings, dropped=dropped, corrected=sum(1 for f in verified if f.citation.reported_location), stat=stat, layer=layer, cached=response.cache_hit, tokens=tokens, cost_usd=response.cost_usd)
+        return AiReviewResult(findings=findings, dropped=dropped, corrected=sum(1 for f in verified if f.citation.reported_location), raw=list(response.findings), model=response.model, trace_id=step.trace_id, observation_id=step.observation_id, stat=stat, layer=layer, cached=response.cache_hit, tokens=tokens, cost_usd=response.cost_usd)

@@ -9,6 +9,7 @@ class GuardResult(BaseModel):
     name: str
     ok: bool
     detail: str = ""
+    hard: bool = True  # a failed hard guard means out of scope; a failed soft guard is a warning
 
 
 class AuditVerdict(BaseModel):

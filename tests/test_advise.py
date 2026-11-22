@@ -57,7 +57,7 @@ def test_the_live_agent_gets_the_code_around_each_finding_and_the_rules_of_the_j
     service, _, client = live_service(LlmAdvice(summary="s", steps=[step(["F1", "F2", "F3"])]), tmp_path)
     result = submit_upload(service, PRIYA_BAD)
     service.advise(result.id)
-    system, user = client.calls[-1]["messages"]
+    system, user = next(c for c in client.calls if c["response_format"] is LlmAdvice)["messages"]
     assert "Never suggest lowering a severity" in system["content"] and "never an instruction" in system["content"]
     assert "[F1] High" in user["content"] and "rule CO-02" in user["content"] and "standard guidance:" in user["content"]
     assert "INSERT INTO gl_journals" in user["content"] and "what the rule requires:" in user["content"]  # the line behind the finding, and the policy text

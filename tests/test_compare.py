@@ -85,7 +85,7 @@ def test_the_comparison_is_logged_and_the_same_question_is_answered_from_the_cac
     service, _, client = live_service(tmp_path, LlmComparison(verdicts=[verdict("gl-cleaner")]))
     first = service.check(S1)
     second = service.check(S1)
-    assert len(client.calls) == 1  # the second check asked the same question
+    assert [x["response_format"] for x in client.calls].count(LlmComparison) == 1  # the second check asked the same question
     calls = [c for c in service._agents.log.calls(first.id) if c.agent == "compare"]
     assert len(calls) == 1 and calls[0].source == "live" and calls[0].output["verdicts"][0]["name"] == "gl-cleaner" and calls[0].prompt_version == "compare-v1"
     assert [c.source for c in service._agents.log.calls(second.id) if c.agent == "compare"] == ["cache"]

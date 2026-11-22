@@ -143,7 +143,7 @@ def test_the_switch_can_turn_tracing_off_even_with_keys(langfuse, monkeypatch):
 def test_one_trace_per_submission_with_a_step_for_each_layer(langfuse, parts):
     service, _, _ = parts
     result = service.check(SUBMISSIONS / "s4-timesheet-anomaly")
-    assert langfuse.names() == ["gate.check", "analyzer:mock-gitleaks", "analyzer:mock-semgrep", "ai-review", "country-law", "company-and-team-policy", "duplicate-check"]
+    assert langfuse.names() == ["gate.check", "analyzer:mock-gitleaks", "analyzer:mock-semgrep", "ai-review", "country-law", "company-and-team-policy", "duplicate-check"]  # the mock reviewer is code, so no judge call is made
     assert langfuse.attributes == [{"trace_name": "gate.check", "session_id": result.id, "tags": ["analytics", "code"], "metadata": {"tool": "timesheet-anomaly", "version": "1.0"}, "user_id": "aiko.t"}]  # the owner, so traces filter by person
 
 
@@ -176,9 +176,10 @@ def test_a_reviewer_s_actions_become_scores_on_the_same_trace(langfuse, parts):
     result = service.check(SUBMISSIONS / "s5-cost-report-emailer")
     service.set_severity(result.id, "F1", Severity.LOW, "team.manager", "public report")
     service.review(result.id, "approved", "team.manager", "fine")
-    assert [(s["trace_id"], s["name"]) for s in langfuse.scores] == [("trace-123", "severity_changed"), ("trace-123", "reviewer_outcome")]
-    assert "egress-allowlist: High -> Low by team.manager" in langfuse.scores[0]["value"] and langfuse.scores[0]["comment"] == "public report"
-    assert langfuse.scores[1]["value"] == "approved"
+    assert [(s["trace_id"], s["name"]) for s in langfuse.scores] == [("trace-123", "scope_ok"), ("trace-123", "grounded"), ("trace-123", "agents_in_scope"), ("trace-123", "severity_changed"), ("trace-123", "reviewer_outcome")]
+    by_name = {s["name"]: s for s in langfuse.scores}
+    assert "egress-allowlist: High -> Low by team.manager" in by_name["severity_changed"]["value"] and by_name["severity_changed"]["comment"] == "public report"
+    assert by_name["reviewer_outcome"]["value"] == "approved" and by_name["agents_in_scope"]["value"] == "in-scope" and by_name["scope_ok"]["value"] == 1.0
 
 
 def test_a_langfuse_outage_never_blocks_a_check(langfuse, parts):

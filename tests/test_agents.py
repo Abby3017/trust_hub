@@ -29,7 +29,14 @@ class FakeStructured:
         self.calls.append(kwargs)
         if self._error:
             raise self._error
-        message = SimpleNamespace(parsed=None if self._refuse else (self._parsed or Reply(text=self._text)), refusal="declined" if self._refuse else None)
+        schema = kwargs.get("response_format")
+        if self._parsed is not None and isinstance(self._parsed, schema):
+            answer = self._parsed
+        elif schema.__name__ == "LlmAudit":  # the auditor's call: by default it finds nothing wrong
+            answer = schema(calls=[], summary="all in scope")
+        else:
+            answer = self._parsed or Reply(text=self._text)
+        message = SimpleNamespace(parsed=None if self._refuse else answer, refusal="declined" if self._refuse else None)
         return SimpleNamespace(choices=[SimpleNamespace(message=message, finish_reason="stop")], usage=SimpleNamespace(prompt_tokens=1000, completion_tokens=200))
 
 

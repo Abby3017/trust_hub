@@ -6,12 +6,13 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from gate.agents.models import FixAdvice
+from gate.agents.models import AgentCall, FixAdvice
 from gate.agents.advise import AdviceAgent
 from gate.agents.suite import AgentSuite
 from gate.ai_review import AiReview
 from gate.audit import AuditLog
 from gate.errors import GateError, ReviewError
+from gate.llm_review import PROMPT_VERSION, build_messages
 from gate.intake import load_submission
 from gate.models import Decision, Finding, LayerStat, Manifest, Severity, SimilarTool, SimilarVerdict, Submission
 from gate import tracing
@@ -111,6 +112,15 @@ class GateService:
             verified = review.findings
             findings += verified
             layers.append(review.stat)
+            if self._agents:  # the review is an AI call too: log what it was given and answered, so the auditor can look at it
+                live = not review.layer.startswith("mock")
+                self._agents.log.record(
+                    AgentCall(
+                        submission_id=sid, agent="review", model=review.model or review.layer, prompt_version=PROMPT_VERSION, source=("cache" if review.cached else "live") if live else "mock",
+                        input=build_messages(sub) if live else None, output={"findings": [f.model_dump(mode="json") for f in review.raw]}, input_tokens=review.tokens, cost_usd=review.cost_usd,
+                        trace_id=review.trace_id, observation_id=review.observation_id,
+                    )
+                )
             ai = AiSummary(verified=len(verified), dropped=len(review.dropped), corrected=review.corrected, layer=review.layer, cached=review.cached, tokens=review.tokens, cost_usd=review.cost_usd)
         overrides = overrides_from(verified)  # facts the tool's own code contradicts, already citation-checked
         for override in overrides:
@@ -128,6 +138,7 @@ class GateService:
         compare: list[SimilarVerdict] = []
         if self._agents:
             compare, _ = self._agents.compare.run(sub, self._similarity.candidates(sub, self._store.catalogue()), sid)
+        audited = self._agents.judge.audit(sub, sid, trace_id=t.trace_id) if self._agents else []
         decision = decision.model_copy(
             update={
                 "findings": _number(findings),
@@ -152,6 +163,7 @@ class GateService:
                 "checks": {c.name: c.status for c in decision.checks()},
                 "similar": [{"id": t.id, "level": t.level, "score": t.score} for t in similar],
                 "compare": [{"name": v.name, "verdict": v.verdict, "recommendation": v.recommendation} for v in compare],
+                "agent_audit": {c.agent: c.audit.status for c in audited},
                 "ai": ai.model_dump() if ai else None,
                 "layers": [s.model_dump() for s in layers],
                 "total_ms": round((time.perf_counter() - start) * 1000, 2),
@@ -180,8 +192,17 @@ class GateService:
         if not self._agents:
             raise GateError("the AI agents are switched off")
         item = self._store.get(sid)
+        sub = Submission(manifest=item.manifest, files=item.files)
         with bound(sid):
-            return self._agents.advise.run(Submission(manifest=item.manifest, files=item.files), item.decision, sid)
+            advice = self._agents.advise.run(sub, item.decision, sid)
+            fix = self._agents.log.latest(sid, "fix")
+            if fix:
+                self._agents.judge.audit(sub, sid, trace_id=item.decision.trace_id, only=[fix])
+            return advice
+
+    def agent_calls(self, sid: str) -> list[AgentCall]:
+        """Every AI call made for this submission, with the auditor's verdict on each."""
+        return self._agents.log.calls(sid) if self._agents else []
 
     def advice(self, sid: str) -> FixAdvice | None:
         """The fix advice already asked for, if any."""

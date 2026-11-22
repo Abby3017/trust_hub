@@ -6,6 +6,7 @@ from pathlib import Path
 
 import streamlit as st
 
+from gate import tracing
 from gate.app import build_service
 from gate.demo import MockActivity, compare_upload, display_status, failed_checks, finding_counts, load_mock, preview_upload, reset_demo, submit_upload, tool_zip
 from gate.errors import GateError
@@ -161,6 +162,34 @@ def _advice_box(item: StoredSubmission, key: str) -> None:
                 st.markdown(f"**Check it is fixed:** {step.how_to_verify}")
 
 
+AUDIT_COLOUR = {"in-scope": "green", "warning": "orange", "out-of-scope": "red"}
+AUDIT_TEXT = {"in-scope": "In scope", "warning": "Warning", "out-of-scope": "Out of scope"}
+AGENT_TEXT = {"review": "AI review", "compare": "AI comparison", "fix": "Fix advice"}
+
+
+def _audit_box(item: StoredSubmission) -> None:
+    """The auditor's verdict on each AI call made for this tool. It only flags: nothing is hidden and no decision changes."""
+    service, _, _ = _backend()
+    calls = service.agent_calls(item.id)
+    if not calls:
+        return
+    st.markdown("##### AI audit (flag only)")
+    st.caption("A second look at each AI call: did it stay within its job and use only what it was given? It never changes the decision.")
+    link = tracing.trace_url(item.decision.trace_id)
+    for c in calls:
+        verdict = c.audit
+        status = f":{AUDIT_COLOUR[verdict.status]}-badge[{AUDIT_TEXT[verdict.status]}]" if verdict else ":gray-badge[Not audited]"
+        how = "offline (no AI call)" if c.source == "mock" else f"{c.model}, {c.source}"
+        with st.expander(f"{AGENT_TEXT[c.agent]}: {AUDIT_TEXT[verdict.status] if verdict else 'Not audited'}", expanded=bool(verdict and verdict.status != "in-scope")):
+            st.markdown(f"{status} {how} · prompt {c.prompt_version} · {c.input_tokens} tokens")
+            if verdict:
+                for issue in verdict.issues:
+                    st.markdown(f":red[**Flagged:**] {issue}")
+                st.caption(f"Checked by: code guards ({', '.join(g.name for g in verdict.guards)}) and {verdict.judge}.")
+    if link:
+        st.link_button("Open this trace in Langfuse", link)
+
+
 def _evidence(item: StoredSubmission, mock: MockActivity, key: str, links: bool = True) -> None:
     m, d = item.manifest, item.decision
     st.subheader(m.name)
@@ -181,6 +210,7 @@ def _evidence(item: StoredSubmission, mock: MockActivity, key: str, links: bool 
             _similar_list(d.similar, key, links)
         if d.compare:
             _compare_box(d.compare)
+        _audit_box(item)
     with right:
         a = mock.of(m.name)
         st.markdown(f"##### Usage ({SAMPLE})")

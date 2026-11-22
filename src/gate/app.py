@@ -2,6 +2,7 @@ from pathlib import Path
 
 from gate.agents.advise import AdviceAgent
 from gate.agents.compare import CompareAgent
+from gate.agents.judge import AuditAgent
 from gate.agents.log import AgentLog
 from gate.agents.runner import AgentRunner, make_runner
 from gate.agents.suite import AgentSuite
@@ -33,5 +34,5 @@ def build_service(data_dir: Path, db_path: str, ai_review: bool = True, reviewer
     if agents:  # the advisory AI agents: offline (cache, else mock) unless a live runner is passed in
         log = AgentLog(conn)
         runner = (agent_runner or make_runner(data_dir, offline=True)).with_log(log)
-        suite = AgentSuite(runner, log, CompareAgent(runner), AdviceAgent(runner))
+        suite = AgentSuite(runner, log, CompareAgent(runner), AdviceAgent(runner), AuditAgent(runner, log))
     return GateService(pipeline, DEFAULT_RULES, policy, load_packs(data_dir), load_policies(data_dir), store, audit, SimilarityFinder(), ai, suite), store, audit

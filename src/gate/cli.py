@@ -59,6 +59,18 @@ def _print_advice(name: str, advice) -> None:
             print(f"     check: {s.how_to_verify}")
 
 
+def _print_agents(name: str, calls) -> None:
+    print(f"AI calls for {name} and the audit of each:")
+    for c in calls:
+        how = "offline, no AI call" if c.source == "mock" else f"{c.model}, {c.source}"
+        status = c.audit.status.upper() if c.audit else "NOT AUDITED"
+        print(f"  - {c.agent} ({how}; prompt {c.prompt_version}; {c.input_tokens} tokens): {status}")
+        if c.audit:
+            for issue in c.audit.issues:
+                print(f"      FLAGGED: {issue}")
+            print(f"      guards: {', '.join(g.name + (' ok' if g.ok else ' FAILED') for g in c.audit.guards)}; judge: {c.audit.judge}")
+
+
 VERDICT_LABEL = {"same-job": "SAME JOB", "partial-overlap": "PARTIAL OVERLAP", "different": "DIFFERENT"}
 ACTION_LABEL = {"reuse": "reuse it", "extend": "extend it", "separate": "publish separately"}
 
@@ -121,6 +133,7 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_parser("seed", help="load a folder of tools into the catalogue").add_argument("folder", type=Path)
     sub.add_parser("compare", help="before pushing: the similar tools, plus the compare agent's read of up to 10 of them").add_argument("folder", type=Path)
     sub.add_parser("show", help="show a checked submission").add_argument("id")
+    sub.add_parser("agents", help="show the AI calls made for a checked tool and the audit of each").add_argument("id")
     sub.add_parser("advise", help="ask the fix agent how to fix a checked tool's problems").add_argument("id")
 
     sev = sub.add_parser("severity", help="change the severity of a finding (reviewer's call)")
@@ -171,6 +184,8 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "seed":
             for r in service.seed(args.folder):
                 print(f"{r.manifest.name}: {r.decision.tier.label}" + ("" if r.decision.block_reason is None else "  (not approved)"))
+        elif args.command == "agents":
+            _print_agents(store.get(args.id).manifest.name, service.agent_calls(args.id))
         elif args.command == "advise":
             _print_advice(store.get(args.id).manifest.name, service.advise(args.id))
         elif args.command == "show":
