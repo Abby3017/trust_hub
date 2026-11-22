@@ -10,7 +10,8 @@ def test_baseline_numbers_on_todays_data():
     report = run_eval(DATA)
     assert len(report.rows) == 8 and report.tiers_ok == 8
     assert report.blocking == (5, 5) and report.false_blocks == []
-    assert report.ai_totals == (3, 1)  # 3 verified citations; the invented one on S8 is dropped
+    assert report.ai_totals == (4, 1)  # 4 verified citations; the invented one on S8 is dropped
+    assert report.region_checks == (3, 3)  # S4: us ok, uk review, eu blocked
     assert report.duplicate_checks == (1, 1)  # S1 -> gl-cleaner
 
 

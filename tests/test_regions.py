@@ -83,7 +83,7 @@ def test_tool_blocked_in_every_region_cannot_be_approved(parts, tmp_path):
     folder = tmp_path / "eu-only"
     shutil.copytree(SUBMISSIONS / "s4-timesheet-anomaly", folder)
     manifest = folder / "tool.yaml"
-    manifest.write_text(manifest.read_text().replace("regions: [eu, uk]", "regions: [eu]"))
+    manifest.write_text(manifest.read_text().replace("regions: [us, eu, uk]", "regions: [eu]"))
     result = service.check(folder)
     with pytest.raises(ReviewError, match="every region"):
         service.review(result.id, "approved", "security.lead")
@@ -99,10 +99,11 @@ def test_tool_blocked_in_one_region_can_still_be_approved_for_the_other(parts):
 def test_checked_event_records_findings_and_region_outcome(parts):
     service, _, audit = parts
     result = service.check(SUBMISSIONS / "s4-timesheet-anomaly")
-    payload = audit.events(result.id)[1]["payload"]
-    assert payload["regions"] == {"eu": "blocked", "uk": "review"}
-    assert {(f["id"], f["rule"], f["severity"], f["region"]) for f in payload["findings"]} == {
-        ("F1", "EU-01", "High", "eu"),
-        ("F2", "EU-04", "High", "eu"),
-        ("F3", "UK-04", "Medium", "uk"),
-    }
+    payload = next(e for e in audit.events(result.id) if e["event"] == "checked")["payload"]
+    assert payload["regions"] == {"us": "ok", "eu": "blocked", "uk": "review"}
+    assert [(f["id"], f["rule"], f["severity"], f["region"]) for f in payload["findings"]] == [
+        ("F1", "ai-automated-decision", "Medium", None),
+        ("F2", "EU-01", "High", "eu"),
+        ("F3", "EU-04", "High", "eu"),
+        ("F4", "UK-04", "Medium", "uk"),
+    ]

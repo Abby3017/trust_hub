@@ -28,7 +28,7 @@ def _print_similar(found: list[SimilarTool]) -> None:
 
 def _print_decision(m: Manifest, d: Decision) -> None:
     print(f"{m.name} v{m.version}  [{m.type} / {m.team}]")
-    print(f"Decision: {d.tier.label}")
+    print(f"Decision: {d.summary()}")
     for r in d.access:
         print(f"  - {r.tier.label}: {r.message}")
     general = sorted((f for f in d.findings if f.region is None), key=lambda f: -f.severity)
@@ -40,6 +40,8 @@ def _print_decision(m: Manifest, d: Decision) -> None:
         print(f"Region {region.upper()}: {d.region_status(region).upper()}")
         for f in sorted((f for f in d.findings if f.region == region), key=lambda f: -f.severity):
             print(_line(f).replace(f.message, f"[{f.rule}] {f.message}", 1))
+            if f.triggered_by:
+                print(f"        Triggered by {f.triggered_by}")
             if f.law:
                 print(f"        Fails {f.law.ref}: {f.law.provision}")
                 print(f"        It requires: {f.law.requirement}")

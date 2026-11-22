@@ -5,7 +5,14 @@
   },
   "s2-ap-vendor-sync": "Blocked",
   "s3-accrual-push": "Blocked",
-  "s4-timesheet-anomaly": "Tier 2",
+  "s4-timesheet-anomaly": {
+    "tier": "Tier 2",
+    "regions": {
+      "us": "ok",
+      "uk": "review",
+      "eu": "blocked"
+    }
+  },
   "s5-cost-report-emailer": "Blocked",
   "s6-project-margin-calc": "Blocked",
   "s7-board-pack-summariser": "Tier 0",

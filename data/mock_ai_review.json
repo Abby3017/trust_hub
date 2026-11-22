@@ -42,5 +42,17 @@
         "quote": "INSERT INTO cases"
       }
     }
+  ],
+  "timesheet-anomaly": [
+    {
+      "kind": "automated_decision",
+      "severity": "medium",
+      "claim": "Manifest says the tool makes no automated decisions about people",
+      "actual": "notify_managers emails each line manager the staff it flagged as anomalous, with no human review step",
+      "citation": {
+        "location": "main.py:18",
+        "quote": "mail.sendmail(\"timesheets@northwind.example\", managers[t[\"person_id\"]]"
+      }
+    }
   ]
 }

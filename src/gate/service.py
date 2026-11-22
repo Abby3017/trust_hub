@@ -11,6 +11,7 @@ from gate.errors import ReviewError
 from gate.intake import load_submission
 from gate.models import Decision, Finding, LayerStat, Manifest, Severity, SimilarTool
 from gate.observability import emit
+from gate.overrides import overrides_from
 from gate.pipeline import AnalysisPipeline
 from gate.policy import Policy
 from gate.regions import RegionPack, evaluate_regions
@@ -77,12 +78,14 @@ class GateService:
         decision = self._rules.evaluate(m, facts, self._policy)
         findings = list(decision.findings)
         ai = None
+        verified: list[Finding] = []
         if self._ai:
             review = self._ai.run(sub, facts)
-            findings += review.findings
+            verified = review.findings
+            findings += verified
             layers.append(review.stat)
-            ai = AiSummary(verified=len(review.findings), dropped=len(review.dropped))
-        findings += evaluate_regions(m, self._packs)
+            ai = AiSummary(verified=len(verified), dropped=len(review.dropped))
+        findings += self._region_findings(sid, m, verified)
         similar = self._similarity.find(sub, self._store.catalogue())
         decision = decision.model_copy(update={"findings": _number(findings), "regions": m.regions, "similar": similar})
 
@@ -102,6 +105,20 @@ class GateService:
             },
         )
         return CheckResult(id=sid, manifest=m, decision=decision, layers=layers, ai=ai)
+
+    def _region_findings(self, sid: str, manifest: Manifest, verified: list[Finding]) -> list[Finding]:
+        """Country-law findings from the declaration, then again after each AI-verified correction. New findings are tagged with the code line that caused them."""
+        findings = evaluate_regions(manifest, self._packs)
+        known = {(f.region, f.rule) for f in findings}
+        current = manifest
+        for override in overrides_from(verified):
+            current = override.apply(current)
+            self._audit.record(sid, "fact_overridden", {"tool": manifest.name, "field": override.field, "location": override.location, "rule": override.rule})
+            for f in evaluate_regions(current, self._packs):
+                if (f.region, f.rule) not in known:
+                    known.add((f.region, f.rule))
+                    findings.append(f.model_copy(update={"triggered_by": f"AI-verified code fact @ {override.location}"}))
+        return findings
 
     def set_severity(self, sid: str, finding_id: str, severity: Severity, reviewer: str, reason: str) -> Decision:
         """The reviewer's call: re-rank one finding. Always logged with a reason."""

@@ -1,0 +1,22 @@
+# Mock rule pack for the demo. Deliberately light: the US has no single federal privacy law, so nothing here blocks.
+# Personal data sent to an external LLM is handled by the Tier 2 access rule, not by this pack.
+# Status stays "draft" until the DPO/Legal reviews it and fills in reviewed_by / reviewed_on.
+region: us
+name: US baseline (state privacy laws, for example California)
+version: "2026-11-22"
+status: draft
+reviewed_by: null
+reviewed_on: null
+free_flow: []
+accepted_mechanisms: []
+special_categories: []
+checks:
+  - id: US-01
+    kind: retention
+    severity: low                    # visible to the reviewer; does not change the region status
+    title: Retention period not declared
+    ref: California Consumer Privacy Act (CCPA, as amended by the CPRA)
+    provision: "Notice at collection: how long each category of personal information is kept"
+    requirement: Businesses covered by the CCPA must tell people how long each category of personal information will be retained. Other states have similar rules. This check is a baseline, not legal advice.
+    url: https://oag.ca.gov/privacy/ccpa
+    marker: California Consumer Privacy Act

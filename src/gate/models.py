@@ -153,7 +153,7 @@ class Citation(BaseModel):
 class AiFinding(BaseModel):
     """One difference between what the builder claims and what the tool does."""
 
-    kind: Literal["purpose_mismatch", "undeclared_data_flow", "hardcoded_credential", "instruction_risk"]
+    kind: Literal["purpose_mismatch", "undeclared_data_flow", "hardcoded_credential", "instruction_risk", "automated_decision", "personal_data"]
     severity: SeverityLevel
     claim: str
     actual: str
@@ -183,6 +183,7 @@ class Finding(BaseModel):
     evidence: Ref | None = None
     region: str | None = None  # set for country-law findings
     law: Law | None = None
+    triggered_by: str | None = None  # set when an AI-verified fact, not the declaration, caused this finding
 
     @model_validator(mode="after")
     def _remember_default(self) -> "Finding":
@@ -233,6 +234,14 @@ class Decision(BaseModel):
     def region_status(self, region: str) -> Literal["ok", "review", "blocked"]:
         worst = max((f.severity for f in self.findings if f.region == region), default=Severity.INFO)
         return "blocked" if worst >= BLOCKS_AT else "review" if worst >= Severity.MEDIUM else "ok"
+
+    def summary(self) -> str:
+        """One line that cannot read as a contradiction: the tier, then where the tool can be used."""
+        if self.tier is Tier.BLOCKED or not self.regions:
+            return self.tier.label
+        groups = [("ok", "approvable in"), ("review", "review"), ("blocked", "blocked in")]
+        parts = [f"{label}: {', '.join(r.upper() for r in self.regions if self.region_status(r) == status)}" for status, label in groups if any(self.region_status(r) == status for r in self.regions)]
+        return f"{self.tier.label} ({' · '.join(parts)})"
 
     @property
     def block_reason(self) -> str | None:

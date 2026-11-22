@@ -42,8 +42,8 @@ def test_raising_a_severity_can_block_a_tool(parts):
 def test_lowering_region_findings_clears_the_region(parts):
     service, _, _ = parts
     result = service.check(SUBMISSIONS / "s4-timesheet-anomaly")
-    service.set_severity(result.id, "F1", Severity.LOW, "dpo", "SCCs signed, recorded elsewhere")
-    decision = service.set_severity(result.id, "F2", Severity.LOW, "dpo", "a human signs off in practice")
+    service.set_severity(result.id, "F2", Severity.LOW, "dpo", "SCCs signed, recorded elsewhere")
+    decision = service.set_severity(result.id, "F3", Severity.LOW, "dpo", "a human signs off in practice")
     assert decision.region_status("eu") == "ok"
 
 
