@@ -16,11 +16,16 @@ python -m gate similar data/submissions/s1-finance-gl-cleaner # before pushing: 
 python -m gate check data/submissions/s3-accrual-push         # analyse a submission folder
 python -m gate show <id>                                      # what a reviewer sees: findings, law, similar tools
 python -m gate severity <id> F1 low --by me --reason "..."    # reviewer re-ranks a finding (Blocker/High/Medium/Low/Info)
+python -m gate eval                                            # grade every submission against data/labels.json; writes eval_report.md
+python -m gate --offline check <folder>                       # never call OpenAI (replay cache, else mock)
 python -m gate packs --online                                 # list country rule packs; check each cited law page
 python -m gate review <id> approved --by security.lead        # or rejected; Blocked tools cannot be approved
 python -m gate catalogue                                      # approved tools
 python -m gate audit [--id <id>]                              # events: submitted, checked, reviewed
 ```
+
+**AI review:** cache -> OpenAI (if `OPENAI_API_KEY` is set and `--offline` is not) -> the mock. Copy `.env.example` to `.env` to set the key.
+Live answers are cached in `cache/`; commit the files you want the demo to replay offline. The OpenAI path has not been run against the real API yet (no key was available); tests use a fake client.
 
 A submission is a folder: `tool.yaml` plus `workflow.json` (n8n), `SKILL.md`, or the code file named in `entrypoint`.
 Logs go to `gate.log` (one JSON object per line); the database is `gate.db`.
