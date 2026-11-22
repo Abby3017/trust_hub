@@ -128,3 +128,55 @@ def flush() -> None:
         _client().flush()
     except Exception as exc:
         _warn("flush", exc)
+
+
+_prompt_cache: dict[tuple[str, str], Any] = {}
+
+
+def prompt_ref(name: str, label: str) -> Any:
+    """The Langfuse prompt (name, label) if it was synced, so a generation links to the exact prompt version. None otherwise."""
+    if not enabled():
+        return None
+    if (name, label) not in _prompt_cache:
+        try:
+            _prompt_cache[(name, label)] = _client().get_prompt(name, label=label)
+        except Exception:  # not synced yet: the generation still carries prompt_version in its metadata
+            _prompt_cache[(name, label)] = None
+    return _prompt_cache[(name, label)]
+
+
+def sync_prompt(name: str, text: str, label: str, commit_message: str = "") -> str:
+    """Push the prompt to Langfuse as a new version, labelled with our PROMPT_VERSION. Does nothing if the text is unchanged."""
+    if not enabled():
+        return "tracing is off: set LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY"
+    try:
+        client = _client()
+        try:
+            current = client.get_prompt(name, label=label)
+            if current.prompt == text:
+                return f"unchanged: {name} version {current.version} already has this text (label {label})"
+        except Exception:
+            pass  # no prompt with that label yet
+        created = client.create_prompt(name=name, prompt=text, labels=[label], type="text", commit_message=commit_message or f"prompt {label}")
+        _prompt_cache.pop((name, label), None)
+        return f"created: {name} version {created.version}, label {label}"
+    except Exception as exc:
+        _warn("sync_prompt", exc)
+        return f"failed: {type(exc).__name__}: {exc}"
+
+
+def run_dataset_experiment(dataset: str, items: list[dict], run_name: str, task, evaluators: list, run_evaluators: list, metadata: dict[str, str]) -> str | None:
+    """One named run over a dataset, so runs can be compared side by side in Langfuse. Returns the run's URL, or None if it could not be recorded."""
+    if not enabled():
+        return None
+    try:
+        client = _client()
+        client.create_dataset(name=dataset, description="Expected answers for the gate's sample tools (data/labels.json)")
+        for item in items:
+            client.create_dataset_item(dataset_name=dataset, **item)
+        result = client.get_dataset(dataset).run_experiment(name=dataset, run_name=run_name, task=task, evaluators=evaluators, run_evaluators=run_evaluators, max_concurrency=1, metadata=metadata)
+        client.flush()
+        return getattr(result, "dataset_run_url", None)
+    except Exception as exc:
+        _warn("run_dataset_experiment", exc)
+        return None

@@ -1,13 +1,15 @@
 import json
 import logging
 from contextlib import nullcontext
+from types import SimpleNamespace
 
 import pytest
 
 from conftest import DATA, SUBMISSIONS
 from gate import observability, tracing
 from gate.app import build_service
-from gate.llm_review import CachedReviewer, LlmFinding, OpenAIReviewer
+from gate.eval import run_eval
+from gate.llm_review import PROMPT_NAME, PROMPT_VERSION, SYSTEM_PROMPT, CachedReviewer, LlmFinding, OpenAIReviewer, review_label
 from gate.ai_review import MockAiReviewer
 from gate.models import Severity
 from test_llm_review import FakeClient as FakeOpenAI
@@ -37,6 +39,26 @@ class FakeLangfuse:
 
     def __init__(self):
         self.observations, self.scores, self.attributes, self.down = [], [], [], False
+        self.prompts, self.datasets, self.experiments, self.experiment_error = {}, {}, [], None
+
+    def get_prompt(self, name, label=None):
+        if (name, label) not in self.prompts:
+            raise LookupError("no such prompt")
+        return self.prompts[(name, label)]
+
+    def create_prompt(self, **kwargs):
+        version = 1 + sum(1 for key in self.prompts if key[0] == kwargs["name"])
+        self.prompts[(kwargs["name"], kwargs["labels"][0])] = SimpleNamespace(prompt=kwargs["prompt"], version=version)
+        return self.prompts[(kwargs["name"], kwargs["labels"][0])]
+
+    def create_dataset(self, **kwargs):
+        self.datasets.setdefault(kwargs["name"], [])
+
+    def create_dataset_item(self, **kwargs):
+        self.datasets[kwargs["dataset_name"]].append(kwargs)
+
+    def get_dataset(self, name):
+        return FakeDataset(self, name)
 
     def start_as_current_observation(self, **kwargs):
         if self.down:
@@ -60,6 +82,28 @@ class FakeLangfuse:
 
     def names(self):
         return [o.kwargs["name"] for o in self.observations]
+
+
+class FakeDataset:
+    """Runs the task and evaluators the way Langfuse's run_experiment would, one item at a time."""
+
+    def __init__(self, client, name):
+        self._client, self._name = client, name
+
+    def run_experiment(self, **kwargs):
+        if self._client.experiment_error:
+            raise self._client.experiment_error
+        results = []
+        for item in self._client.datasets[self._name]:
+            output = kwargs["task"](item=item)
+            scores = []
+            for ev in kwargs["evaluators"]:
+                got = ev(input=item["input"], output=output, expected_output=item["expected_output"])
+                scores += got if isinstance(got, list) else [got]
+            results.append({"item": item["id"], "output": output, "scores": scores})
+        run_scores = [s for ev in kwargs["run_evaluators"] for s in ev(item_results=results)]
+        self._client.experiments.append({**{k: kwargs[k] for k in ("name", "run_name", "max_concurrency", "metadata")}, "results": results, "run_scores": run_scores})
+        return SimpleNamespace(dataset_run_url="http://localhost:3000/runs/1")
 
 
 @pytest.fixture
@@ -196,3 +240,60 @@ def test_the_id_is_not_left_on_log_lines_after_the_check(parts, log_lines):
     service.check(SUBMISSIONS / "s7-board-pack-summariser")
     service.similar(SUBMISSIONS / "s1-finance-gl-cleaner")  # a pre-push check is not a submission
     assert "submission_id" not in log_lines()[-1] and log_lines()[-1]["event"] == "similar_checked"
+
+
+def test_the_prompt_is_pushed_as_a_new_version_only_when_its_text_changes(langfuse):
+    assert tracing.sync_prompt(PROMPT_NAME, SYSTEM_PROMPT, "review-v1").startswith("created: tool-gate-review version 1, label review-v1")
+    assert tracing.sync_prompt(PROMPT_NAME, SYSTEM_PROMPT, "review-v1").startswith("unchanged")
+    assert tracing.sync_prompt(PROMPT_NAME, SYSTEM_PROMPT + " Be brief.", "review-v2").startswith("created: tool-gate-review version 2, label review-v2")
+
+
+def test_syncing_does_nothing_and_says_so_when_tracing_is_off(monkeypatch):
+    monkeypatch.delenv("LANGFUSE_PUBLIC_KEY", raising=False)
+    assert "tracing is off" in tracing.sync_prompt(PROMPT_NAME, SYSTEM_PROMPT, "review-v1")
+
+
+def test_a_generation_links_to_the_synced_prompt_version(langfuse, tmp_path):
+    tracing.sync_prompt(PROMPT_NAME, SYSTEM_PROMPT, PROMPT_VERSION)
+    finding = LlmFinding(kind="purpose_mismatch", severity="high", claim="c", actual="a", file="SKILL.md", line=7, quote="Keep the employee's full name")
+    service, _, _ = build_service(DATA, ":memory:", reviewer=reviewer(tmp_path, FakeOpenAI([finding])))
+    service.check(SUBMISSIONS / "s8-hr-case-summariser")
+    call = next(o for o in langfuse.observations if o.kwargs["name"] == "llm:review")
+    assert call.kwargs["prompt"] is langfuse.prompts[(PROMPT_NAME, PROMPT_VERSION)]
+
+
+def test_the_review_label_names_the_model_and_prompt_or_says_mock():
+    assert review_label({}) == "mock-review-v1" and review_label({"OPENAI_API_KEY": "k", "GATE_REVIEW_MODEL": "m1"}) == "m1-review-v1"
+    assert review_label({"OPENAI_API_KEY": "k"}, offline=True) == "mock-review-v1"
+
+
+def test_a_traced_eval_is_one_named_run_over_the_labelled_dataset(langfuse):
+    report = run_eval(DATA, trace_run="mock-review-v1-test", trace_metadata={"prompt_version": "review-v1"})
+    assert report.run_url == "http://localhost:3000/runs/1"
+    items = langfuse.datasets["tool-gate-labels"]
+    assert len(items) == 9 and next(i for i in items if i["id"] == "s9-vendor-spend-feed")["expected_output"]["known_miss"]
+    [run] = langfuse.experiments
+    assert run["run_name"] == "mock-review-v1-test" and run["max_concurrency"] == 1 and run["metadata"] == {"prompt_version": "review-v1"}
+    assert [(r["item"], r["output"]["tier"]) for r in run["results"]][:2] == [("s1-finance-gl-cleaner", "Tier 1"), ("s2-ap-vendor-sync", "Blocked")]
+    scores = {r["item"]: {s["name"]: s["value"] for s in r["scores"] if s["name"] == "tier_correct"} for r in run["results"]}
+    assert scores["s9-vendor-spend-feed"] == {"tier_correct": False} and scores["s2-ap-vendor-sync"] == {"tier_correct": True}
+    summary = {s["name"]: s for s in run["run_scores"]}
+    assert (summary["tiers_correct"]["comment"], summary["blocking_caught"]["comment"], summary["false_blocks"]["value"]) == ("8/9", "5/6", 0)
+
+
+def test_the_traced_eval_gives_the_same_answers_as_the_plain_one(langfuse):
+    plain = run_eval(DATA)
+    traced = run_eval(DATA, trace_run="x")
+    assert [r.model_dump() | {"total_ms": 0, "layer_ms": {}} for r in traced.rows] == [r.model_dump() | {"total_ms": 0, "layer_ms": {}} for r in plain.rows]
+
+
+def test_the_eval_still_completes_when_the_run_cannot_be_recorded(langfuse):
+    langfuse.experiment_error = RuntimeError("langfuse is down")
+    report = run_eval(DATA, trace_run="x")
+    assert report.run_url is None and len(report.rows) == 9 and report.tiers_ok == 8
+
+
+def test_a_run_name_without_tracing_is_ignored(monkeypatch):
+    monkeypatch.delenv("LANGFUSE_PUBLIC_KEY", raising=False)
+    report = run_eval(DATA, trace_run="x")
+    assert report.run_url is None and len(report.rows) == 9

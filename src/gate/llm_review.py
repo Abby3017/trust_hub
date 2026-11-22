@@ -11,7 +11,8 @@ from gate.ai_review import MockAiReviewer, ReviewResponse, Reviewer
 from gate.models import AiFinding, Citation, Facts, Submission
 from gate.observability import emit
 
-PROMPT_VERSION = "review-v1"  # bump when the prompt changes: it is part of the cache key
+PROMPT_VERSION = "review-v1"  # bump when the prompt changes: it is part of the cache key and the Langfuse prompt label
+PROMPT_NAME = "tool-gate-review"  # the prompt's name in Langfuse
 # Same OpenAI model the sibling project picked. Not yet exercised here (no key was available): set GATE_REVIEW_MODEL to change it.
 DEFAULT_MODEL = "gpt-6-luna"
 
@@ -68,7 +69,7 @@ class OpenAIReviewer:
 
             self._client = openai.OpenAI()
         messages = build_messages(sub)
-        with tracing.span("llm:review", as_type="generation", model=self._model, input=messages, metadata={"prompt_version": PROMPT_VERSION}) as call:
+        with tracing.span("llm:review", as_type="generation", model=self._model, input=messages, metadata={"prompt_version": PROMPT_VERSION}, prompt=tracing.prompt_ref(PROMPT_NAME, PROMPT_VERSION)) as call:
             completion = self._client.chat.completions.parse(model=self._model, messages=messages, response_format=LlmReview)
             message = completion.choices[0].message
             if message.parsed is None:
@@ -129,3 +130,9 @@ def make_reviewer(data_dir: Path, *, offline: bool = False, env: Mapping[str, st
     live = OpenAIReviewer(model, _prices(env), client) if env.get("OPENAI_API_KEY") and not offline else None
     mock = MockAiReviewer.from_file(data_dir / "mock_ai_review.json")
     return CachedReviewer(cache_dir or data_dir.parent / "cache", model, live, mock)
+
+
+def review_label(env: Mapping[str, str] = os.environ, offline: bool = False) -> str:
+    """A short name for the reviewer setup, used to name evaluation runs: model and prompt version, or 'mock'."""
+    live = bool(env.get("OPENAI_API_KEY")) and not offline
+    return f"{env.get('GATE_REVIEW_MODEL') or DEFAULT_MODEL}-{PROMPT_VERSION}" if live else f"mock-{PROMPT_VERSION}"

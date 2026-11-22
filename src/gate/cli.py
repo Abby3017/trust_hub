@@ -1,4 +1,5 @@
 import argparse
+from datetime import datetime
 from pathlib import Path
 
 from gate.app import build_service
@@ -7,7 +8,8 @@ from dotenv import load_dotenv
 from gate.demo import reset_demo
 from gate.errors import GateError
 from gate.eval import run_eval
-from gate.llm_review import make_reviewer
+from gate import tracing
+from gate.llm_review import PROMPT_NAME, PROMPT_VERSION, SYSTEM_PROMPT, make_reviewer, review_label
 from gate.models import Decision, Finding, Manifest, Severity, SimilarTool
 from gate.observability import configure
 from gate.regions import load_packs, verify_sources
@@ -103,6 +105,8 @@ def _parser() -> argparse.ArgumentParser:
 
     ev = sub.add_parser("eval", help="grade every submission against labels.json and write a report")
     ev.add_argument("--out", type=Path, default=Path("eval_report.md"))
+    ev.add_argument("--trace", nargs="?", const="", metavar="RUN_NAME", help="also record this eval as a named Langfuse run (default name: model-promptversion-date)")
+    sub.add_parser("sync-prompt", help="push the review prompt to Langfuse as a new version, labelled with PROMPT_VERSION")
 
     reset = sub.add_parser("demo-reset", help="rebuild the demo database (default demo.db) in its scripted state")
     reset.add_argument("--demo-db", type=Path, default=Path("demo.db"))
@@ -140,7 +144,9 @@ def main(argv: list[str] | None = None) -> int:
             service.review(args.id, args.outcome, args.by, args.comment)
             print(f"{args.id}: {args.outcome}")
         elif args.command == "eval":
-            report = run_eval(args.data, reviewer=reviewer)
+            run_name = None if args.trace is None else (args.trace or f"{review_label(offline=args.offline)}-{datetime.now():%Y%m%d-%H%M}")
+            report = run_eval(args.data, reviewer=reviewer, trace_run=run_name, trace_metadata={"reviewer": review_label(offline=args.offline), "prompt_version": PROMPT_VERSION})
+            tracing.flush()
             args.out.write_text(report.to_markdown())
             print(report.to_markdown())
             print(f"Written to {args.out}")
@@ -148,6 +154,8 @@ def main(argv: list[str] | None = None) -> int:
             for name, status in reset_demo(args.data, args.demo_db).items():
                 print(f"{name}: {status}")
             print(f"Demo database rebuilt at {args.demo_db}")
+        elif args.command == "sync-prompt":
+            print(tracing.sync_prompt(PROMPT_NAME, SYSTEM_PROMPT, PROMPT_VERSION, f"prompt {PROMPT_VERSION}"))
         elif args.command == "catalogue":
             for item in store.catalogue():
                 m = item.manifest
@@ -169,4 +177,6 @@ def main(argv: list[str] | None = None) -> int:
     except GateError as exc:
         print(f"error: {exc}")
         return 1
+    finally:
+        tracing.flush()  # a short-lived command must not exit before its traces are sent
     return 0

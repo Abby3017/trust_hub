@@ -5,6 +5,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field
 
+from gate import tracing
 from gate.ai_review import Reviewer
 from gate.app import build_service
 from gate.models import Severity
@@ -79,6 +80,7 @@ class EvalRow(BaseModel):
 
 class EvalReport(BaseModel):
     rows: list[EvalRow]
+    run_url: str | None = None  # the Langfuse run, when the eval was traced
 
     @property
     def tiers_ok(self) -> int:
@@ -163,6 +165,8 @@ class EvalReport(BaseModel):
     def to_markdown(self) -> str:
         lines = ["# Gate evaluation", "", "## Scorecard", "", "| Measure | Result |", "|---|---|"]
         lines += [f"| {k} | {v} |" for k, v in self.scorecard()]
+        if self.run_url:
+            lines += ["", f"Langfuse run (open it to compare with other runs): {self.run_url}"]
         lines += ["", "## Per submission", "", "| Submission | Expected | Actual | Caught by | Regions (expected → actual) | AI verified/dropped |", "|---|---|---|---|---|---|"]
         for r in self.rows:
             regions = ", ".join(f"{g.region}: {g.expected or '-'} → {g.actual}" for g in r.regions) or "-"
@@ -207,8 +211,17 @@ def _row(name: str, label: Label, result: CheckResult, ms: float) -> EvalRow:
     )
 
 
-def run_eval(data_dir: Path, *, ai_review: bool = True, reviewer: Reviewer | None = None) -> EvalReport:
-    """Fresh in-memory database, seed catalogue, then check every submission folder against labels.json."""
+def _outcome(row: EvalRow) -> dict:
+    return {"tier": row.actual_tier, "regions": {g.region: g.actual for g in row.regions}, "caught_by": row.caught_by, "ai_reviewer": row.ai_layer, "ai_verified": row.ai_verified, "ai_dropped": row.ai_dropped}
+
+
+def _item_input(item) -> dict:
+    return item["input"] if isinstance(item, dict) else item.input
+
+
+def run_eval(data_dir: Path, *, ai_review: bool = True, reviewer: Reviewer | None = None, trace_run: str | None = None, trace_metadata: dict[str, str] | None = None) -> EvalReport:
+    """Fresh in-memory database, seed catalogue, then check every submission folder against labels.json.
+    With trace_run and Langfuse on, the same checks run as one named dataset run, so runs (a new prompt, a new model) can be compared."""
     service, _, _ = build_service(data_dir, ":memory:", ai_review=ai_review, reviewer=reviewer)
     service.seed(data_dir / "catalogue_seed")
     labels = load_labels(data_dir / "labels.json")
@@ -216,9 +229,41 @@ def run_eval(data_dir: Path, *, ai_review: bool = True, reviewer: Reviewer | Non
     unlabelled = [p.name for p in folders if p.name not in labels]
     if unlabelled:
         raise ValueError(f"no label for: {', '.join(unlabelled)}")
-    rows = []
-    for folder in folders:
+
+    rows: dict[str, EvalRow] = {}
+
+    def check_one(folder: Path) -> EvalRow:
         start = time.perf_counter()
         result = service.check(folder)
-        rows.append(_row(folder.name, labels[folder.name], result, (time.perf_counter() - start) * 1000))
-    return EvalReport(rows=rows)
+        rows[folder.name] = _row(folder.name, labels[folder.name], result, (time.perf_counter() - start) * 1000)
+        return rows[folder.name]
+
+    run_url = None
+    if trace_run and tracing.enabled():
+
+        def task(*, item, **_) -> dict:
+            return _outcome(check_one(data_dir / "submissions" / _item_input(item)["submission"]))
+
+        def tier_correct(*, output, expected_output, **_) -> dict:
+            return {"name": "tier_correct", "value": output["tier"] == expected_output["tier"], "data_type": "BOOLEAN", "comment": expected_output.get("known_miss") or None}
+
+        def regions_correct(*, output, expected_output, **_) -> list[dict]:
+            return [{"name": "regions_correct", "value": output["regions"].get(r) == want, "data_type": "BOOLEAN", "comment": f"{r}: expected {want}"} for r, want in expected_output.get("regions", {}).items()]
+
+        def summary(*, item_results, **_) -> list[dict]:
+            report = EvalReport(rows=[rows[n] for n in sorted(rows)])
+            caught, should = report.blocking
+            return [
+                {"name": "tiers_correct", "value": report.tiers_ok / max(len(report.rows), 1), "data_type": "NUMERIC", "comment": f"{report.tiers_ok}/{len(report.rows)}"},
+                {"name": "blocking_caught", "value": caught / max(should, 1), "data_type": "NUMERIC", "comment": f"{caught}/{should}"},
+                {"name": "false_blocks", "value": len(report.false_blocks), "data_type": "NUMERIC"},
+                {"name": "citations_dropped", "value": report.ai_totals[1], "data_type": "NUMERIC"},
+            ]
+
+        items = [{"id": f.name, "input": {"submission": f.name}, "expected_output": labels[f.name].model_dump(exclude_none=True), "metadata": {"team": "sample"}} for f in folders]
+        run_url = tracing.run_dataset_experiment("tool-gate-labels", items, trace_run, task, [tier_correct, regions_correct], [summary], trace_metadata or {})
+
+    for folder in folders:  # plain run, or any submission the traced run did not reach
+        if folder.name not in rows:
+            check_one(folder)
+    return EvalReport(rows=[rows[f.name] for f in folders], run_url=run_url)
