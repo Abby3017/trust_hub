@@ -79,7 +79,8 @@ class GateService:
         sub = load_submission(folder)
         m = sub.manifest
         sid = uuid.uuid4().hex[:8]
-        with tracing.trace("gate.check", session_id=sid, tags=[m.team, m.type], metadata={"tool": m.name, "version": m.version}) as t, bound(sid):
+        with tracing.trace("gate.check", session_id=sid, tags=[m.team, m.type], metadata={"tool": m.name, "version": m.version}, user_id=m.owner) as t, bound(sid):
+            t.update(input={"tool": m.name, "version": m.version, "type": m.type, "language": m.language, "team": m.team, "owner": m.owner, "regions": m.regions, "purpose": m.purpose, "files": sorted(sub.files)})
             return self._check(sub, sid, t)
 
     def _check(self, sub: Submission, sid: str, t: tracing.Handle) -> CheckResult:

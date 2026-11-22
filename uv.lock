@@ -36,7 +36,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "langfuse", marker = "extra == 'tracing'", specifier = ">=3" },
+    { name = "langfuse", marker = "extra == 'tracing'", specifier = ">=5,<6" },
     { name = "openai", specifier = ">=3.57.0" },
     { name = "pydantic", specifier = ">=2" },
     { name = "python-dotenv", specifier = ">=1.2.4" },

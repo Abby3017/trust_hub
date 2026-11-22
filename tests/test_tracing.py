@@ -138,7 +138,7 @@ def test_one_trace_per_submission_with_a_step_for_each_layer(langfuse, parts):
     service, _, _ = parts
     result = service.check(SUBMISSIONS / "s4-timesheet-anomaly")
     assert langfuse.names() == ["gate.check", "analyzer:mock-gitleaks", "analyzer:mock-semgrep", "ai-review", "country-law", "company-and-team-policy", "duplicate-check"]
-    assert langfuse.attributes == [{"trace_name": "gate.check", "session_id": result.id, "tags": ["analytics", "code"], "metadata": {"tool": "timesheet-anomaly", "version": "1.0"}}]
+    assert langfuse.attributes == [{"trace_name": "gate.check", "session_id": result.id, "tags": ["analytics", "code"], "metadata": {"tool": "timesheet-anomaly", "version": "1.0"}, "user_id": "aiko.t"}]  # the owner, so traces filter by person
 
 
 def test_the_trace_id_links_the_audit_rows_and_the_stored_decision(langfuse, parts):
@@ -297,3 +297,20 @@ def test_a_run_name_without_tracing_is_ignored(monkeypatch):
     monkeypatch.delenv("LANGFUSE_PUBLIC_KEY", raising=False)
     report = run_eval(DATA, trace_run="x")
     assert report.run_url is None and len(report.rows) == 9
+
+
+def test_a_step_is_not_marked_failed_just_because_the_caller_is_handling_an_exception(langfuse):
+    """Langfuse's experiment runner calls the task from inside its own except block. That must not mark our clean steps as errors."""
+    try:
+        raise RuntimeError("no running event loop")
+    except RuntimeError:
+        with tracing.span("clean step"):
+            pass
+    assert langfuse.observations[0].exit_args == (None, None, None)
+
+
+def test_the_root_step_records_the_tool_it_is_about(langfuse, parts):
+    service, _, _ = parts
+    service.check(SUBMISSIONS / "s4-timesheet-anomaly")
+    first = langfuse.observations[0].updates[0]["input"]
+    assert first["tool"] == "timesheet-anomaly" and first["owner"] == "aiko.t" and first["regions"] == ["us", "eu", "uk"] and first["files"] == ["main.py"]

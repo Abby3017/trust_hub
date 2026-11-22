@@ -6,7 +6,6 @@ tracing must never block a decision. Our own audit log (SQLite) stays the record
 """
 import logging
 import os
-import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any
@@ -54,12 +53,16 @@ def _safe(factory) -> Iterator[Any]:
     except Exception as exc:
         _warn("enter", exc)
         ctx = None
+    exc_info: tuple = (None, None, None)
     try:
         yield value
+    except BaseException as exc:  # only what this body raises: sys.exc_info() would also report an exception the caller is merely handling
+        exc_info = (type(exc), exc, exc.__traceback__)
+        raise
     finally:
         if ctx is not None:
             try:
-                ctx.__exit__(*sys.exc_info())
+                ctx.__exit__(*exc_info)
             except Exception as exc:
                 _warn("exit", exc)
 
@@ -101,12 +104,12 @@ def span(name: str, as_type: str = "span", **fields: Any) -> Iterator[Handle]:
 
 
 @contextmanager
-def trace(name: str, session_id: str, tags: list[str], metadata: dict[str, str]) -> Iterator[Handle]:
+def trace(name: str, session_id: str, tags: list[str], metadata: dict[str, str], user_id: str | None = None) -> Iterator[Handle]:
     """The root of one submission's trace. Everything started inside it joins the same trace."""
     if not enabled():
         yield _OFF
         return
-    with _safe(lambda: _propagate(trace_name=name, session_id=session_id, tags=tags, metadata=metadata)):
+    with _safe(lambda: _propagate(trace_name=name, session_id=session_id, tags=tags, metadata=metadata, user_id=user_id)):
         with span(name, metadata=metadata) as root:
             yield root
 
