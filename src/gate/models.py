@@ -62,6 +62,16 @@ class Privacy(BaseModel):
     retention_days: int | None = None
 
 
+class Value(BaseModel):
+    """What the builder says the tool saves. A claim: shown as "claimed" and never used by any check."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    hours_saved_per_week: float = Field(ge=0, le=40)  # per person using it
+    users: int = Field(ge=1, le=100_000)  # how many people use it
+    hourly_rate_chf: float = Field(default=60, ge=50)  # their hourly cost, not a salary
+
+
 class Manifest(BaseModel):
     """What the builder claims about the tool (tool.yaml)."""
 
@@ -83,6 +93,7 @@ class Manifest(BaseModel):
     llm: Llm = Field(default_factory=Llm)
     regions: list[str]  # required: where it will be used, e.g. eu, uk, us. The country-law packs run per region.
     privacy: Privacy = Field(default_factory=Privacy)
+    value: Value | None = None  # the time the tool saves; for the value dashboard only
 
     @field_validator("regions")
     @classmethod

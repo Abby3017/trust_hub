@@ -49,10 +49,13 @@ class LlmReview(BaseModel):
     findings: list[LlmFinding]
 
 
+NOT_REVIEWED = {"value"}  # the builder's savings claim is irrelevant to the review: not sent to the model, and not part of the cache key
+
+
 def build_messages(sub: Submission) -> list[dict[str, str]]:
     """Manifest and tool text only. Company data is never sent."""
     files = "\n\n".join(f"=== {path} ===\n" + "\n".join(f"{n}: {line}" for n, line in enumerate(text.splitlines(), 1)) for path, text in sub.files.items())
-    user = f"MANIFEST (the claim):\n{sub.manifest.model_dump_json(indent=2)}\n\nFILES (what the tool does):\n{files}"
+    user = f"MANIFEST (the claim):\n{sub.manifest.model_dump_json(indent=2, exclude=NOT_REVIEWED)}\n\nFILES (what the tool does):\n{files}"
     return [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user}]
 
 
@@ -96,7 +99,7 @@ class CachedReviewer:
         self._fallback = fallback
 
     def _path(self, sub: Submission) -> Path:
-        key = hashlib.sha256("\n".join([PROMPT_VERSION, self._model, sub.manifest.model_dump_json(), *(f"{p}\n{t}" for p, t in sorted(sub.files.items()))]).encode()).hexdigest()
+        key = hashlib.sha256("\n".join([PROMPT_VERSION, self._model, sub.manifest.model_dump_json(exclude=NOT_REVIEWED), *(f"{p}\n{t}" for p, t in sorted(sub.files.items()))]).encode()).hexdigest()
         return self._dir / f"{key}.json"
 
     def review(self, sub: Submission, facts: Facts) -> ReviewResponse:

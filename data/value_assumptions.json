@@ -1,0 +1,16 @@
+{
+  "_note": "PLACEHOLDERS to confirm with Finance/HR and to replace with measured review times. Every number on the value dashboard comes from this file or from what builders declared.",
+  "rates_chf_per_hour": {"builder": 60, "manager": 85, "security": 95, "legal": 95},
+  "manual_review_minutes": {
+    "security": {"minutes": 60, "who": "security"},
+    "law_and_privacy": {"minutes": 45, "who": "legal"},
+    "policy": {"minutes": 30, "who": "manager"},
+    "duplicate_search": {"minutes": 20, "who": "manager"},
+    "triage": {"minutes": 30, "who": "manager"}
+  },
+  "with_gate_minutes": {"base": 10, "per_finding_to_read": 5, "who": "manager"},
+  "findings_to_read_from": "Medium",
+  "duplicate_build_hours": 16,
+  "usd_to_chf": 0.8,
+  "weeks_per_year": 52
+}
