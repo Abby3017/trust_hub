@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 from gate.app import build_service
 from gate.llm_review import make_reviewer
 from gate.intake import load_submission
-from gate.models import Decision, Manifest, SimilarTool, SimilarVerdict
+from gate.models import Value, Decision, Manifest, SimilarTool, SimilarVerdict
 from gate.service import CheckResult, GateService
 from gate.store import StoredSubmission
 
@@ -86,6 +86,21 @@ def _folder(files: dict[str, bytes]) -> Iterator[Path]:
         for name, data in files.items():
             (Path(tmp) / Path(name).name).write_bytes(data)
         yield Path(tmp)
+
+
+def with_value(files: dict[str, bytes], value: Value | None, current: Value | None) -> dict[str, bytes]:
+    """The upload with the builder's savings claim written into its tool.yaml (or taken out of it). Untouched when nothing changed, so the file keeps its comments."""
+    if value == current:
+        return files
+    out = dict(files)
+    for name, data in files.items():
+        if Path(name).name == "tool.yaml":
+            doc = yaml.safe_load(data) or {}
+            doc.pop("value", None)
+            if value is not None:
+                doc["value"] = value.model_dump()
+            out[name] = yaml.safe_dump(doc, sort_keys=False).encode()
+    return out
 
 
 def preview_upload(files: dict[str, bytes]) -> Manifest:

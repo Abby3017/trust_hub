@@ -149,3 +149,62 @@ def test_the_csv_has_one_row_per_tool_best_first():
 def test_the_assumptions_file_loads_and_matches_the_plan():
     a = load_assumptions(DATA)
     assert a.manual_minutes == 185 and a.rate("builder") == 60 and a.duplicate_build_hours == 16 and a.with_gate_minutes.per_finding_to_read == 5
+
+
+# --- the upload: inputs, the rewritten tool.yaml, the audit event
+
+import yaml
+
+from gate.demo import preview_upload, with_value
+from gate.app import build_service
+from conftest import ROOT, SUBMISSIONS
+from test_demo import demo_db, press, upload_app  # noqa: F401
+
+YAML = b"name: t\ntype: skill\nowner: priya.n\nteam: finance\npurpose: p  # keep this comment\ndata_class: public\nregions: [uk]\n"
+
+
+def test_writing_a_claim_into_the_upload_keeps_the_other_fields_and_it_validates():
+    v = Value(hours_saved_per_week=3, users=5, hourly_rate_chf=65)
+    out = with_value({"tool.yaml": YAML, "SKILL.md": b"x"}, v, None)
+    assert out["SKILL.md"] == b"x" and yaml.safe_load(out["tool.yaml"])["value"] == {"hours_saved_per_week": 3.0, "users": 5, "hourly_rate_chf": 65.0}
+    assert preview_upload(out).value == v and preview_upload(out).purpose == "p"
+
+
+def test_the_upload_is_left_byte_for_byte_alone_when_the_claim_did_not_change():
+    files = {"tool.yaml": YAML}
+    assert with_value(files, None, None) is files
+    v = Value(hours_saved_per_week=1, users=1)
+    assert with_value(files, v, v) is files and b"keep this comment" in files["tool.yaml"]
+
+
+def test_taking_the_claim_out_removes_it_from_the_file():
+    v = Value(hours_saved_per_week=2, users=3)
+    withv = with_value({"tool.yaml": YAML, "SKILL.md": b"x"}, v, None)
+    assert preview_upload(with_value(withv, None, v)).value is None
+
+
+def test_a_check_records_the_declared_claim_and_a_tool_without_one_records_nothing(tmp_path):
+    service, store, audit = build_service(DATA, ":memory:")
+    claimed = tmp_path / "claimed"
+    claimed.mkdir()
+    (claimed / "SKILL.md").write_text("# s\nSummarise.\n")
+    (claimed / "tool.yaml").write_bytes(with_value({"tool.yaml": YAML}, Value(hours_saved_per_week=3, users=5), None)["tool.yaml"])
+    sid = service.check(claimed).id
+    event = next(e for e in audit.events(sid) if e["event"] == "value_declared")["payload"]
+    assert event == {"tool": "t", "hours_saved_per_week": 3.0, "users": 5, "hourly_rate_chf": 60.0}
+    assert store.get(sid).manifest.value == Value(hours_saved_per_week=3, users=5, hourly_rate_chf=60)
+    plain = service.check(SUBMISSIONS / "s2-ap-vendor-sync").id
+    assert not [e for e in audit.events(plain) if e["event"] == "value_declared"]
+
+
+def test_the_upload_tab_previews_the_yearly_saving_and_submits_the_claim(demo_db, monkeypatch):
+    at = upload_app(monkeypatch, "1-good-skill-priya", "priya.n")
+    assert any("No saving declared" in c.value for c in at.caption)
+    at.number_input(key=next(n.key for n in at.number_input if n.key.startswith("value-hours-"))).set_value(3.0).run()
+    at.number_input(key=next(n.key for n in at.number_input if n.key.startswith("value-users-"))).set_value(5).run()
+    assert any("CHF 46,800 a year" in i.value for i in at.info)  # 3 h x 5 people x 52 weeks x CHF 60
+    press(at, "2. Submit")
+    assert not at.exception
+    _, store, _ = build_service(DATA, str(demo_db))
+    saved = next(i for i in store.all() if i.manifest.name == "month-end-close-checklist")
+    assert saved.manifest.value == Value(hours_saved_per_week=3, users=5, hourly_rate_chf=60)

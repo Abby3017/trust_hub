@@ -102,6 +102,9 @@ class GateService:
         trace_ref = {"trace_id": t.trace_id} if t.trace_id else {}  # links this audit row to its Langfuse trace
         self._audit.record(sid, "submitted", {"tool": m.name, "version": m.version, "type": m.type, "language": m.language, "team": m.team, **trace_ref})
 
+        if m.value:  # a claim, recorded so a later change to it can be traced; no check reads it
+            self._audit.record(sid, "value_declared", {"tool": m.name, "hours_saved_per_week": m.value.hours_saved_per_week, "users": m.value.users, "hourly_rate_chf": m.value.hourly_rate_chf})
+
         facts, layers = self._pipeline.run(sub)
         decision = self._rules.evaluate(m, facts, self._policy)
         findings = list(decision.findings)

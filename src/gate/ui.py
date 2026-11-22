@@ -8,11 +8,12 @@ import streamlit as st
 
 from gate import tracing
 from gate.app import build_service
-from gate.demo import MockActivity, compare_upload, display_status, failed_checks, finding_counts, load_mock, preview_upload, reset_demo, submit_upload, tool_zip
+from gate.demo import MockActivity, compare_upload, display_status, failed_checks, finding_counts, load_mock, preview_upload, reset_demo, submit_upload, tool_zip, with_value
 from gate.errors import GateError
 from gate.llm_review import make_reviewer
-from gate.models import Finding, Severity, SimilarTool, SimilarVerdict
+from gate.models import Finding, Manifest, Value, Severity, SimilarTool, SimilarVerdict
 from gate.store import StoredSubmission
+from gate.value import load_assumptions
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "data"
@@ -270,6 +271,22 @@ def _upload_tab(who: str, service, store, mock: MockActivity) -> None:
         _evidence(item, mock, "upload-result")
 
 
+def _value_inputs(manifest: Manifest, round_: int) -> Value | None:
+    """What the tool saves, as the builder sees it. Optional: 0 hours means no claim. It is shown as claimed and no check reads it."""
+    st.markdown("##### What will this tool save? (optional)")
+    declared, key = manifest.value, f"{round_}-{manifest.name}"
+    hours, users, rate = st.columns(3)
+    h = hours.number_input("Hours saved per week, per person", 0.0, 40.0, declared.hours_saved_per_week if declared else 0.0, 0.5, key=f"value-hours-{key}")
+    n = users.number_input("People using it", 1, 100_000, declared.users if declared else 1, key=f"value-users-{key}")
+    r = rate.number_input("Their hourly cost (CHF)", 50.0, 500.0, declared.hourly_rate_chf if declared else 60.0, 5.0, key=f"value-rate-{key}", help="An hourly rate, not a salary. The minimum is CHF 50.")
+    if h <= 0:
+        st.caption("No saving declared. It will not appear on the value dashboard.")
+        return None
+    weeks = load_assumptions(DATA).weeks_per_year
+    st.info(f"About **CHF {h * n * weeks * r:,.0f} a year** if it keeps running ({h:g} h × {n} people × {weeks} weeks × CHF {r:g}). This is your claim: it is shown as *claimed* and is not checked.")
+    return Value(hours_saved_per_week=h, users=n, hourly_rate_chf=r)
+
+
 def _upload_actions(who: str, service, files: dict[str, bytes], round_: int) -> None:
     try:
         manifest = preview_upload(files)
@@ -281,6 +298,8 @@ def _upload_actions(who: str, service, files: dict[str, bytes], round_: int) -> 
     if manifest.owner != who:
         st.error(f"This tool.yaml names {manifest.owner} as the owner. Pick {manifest.owner} in the sidebar to upload it.")
         return
+    claim = _value_inputs(manifest, round_)
+    files = with_value(files, claim, manifest.value)
     check, submit = st.columns(2)
     if check.button("1. Check for similar tools first", width="stretch"):
         _, found, verdicts = compare_upload(service, files)
