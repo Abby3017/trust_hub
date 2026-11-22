@@ -74,6 +74,12 @@ class FakeLangfuse:
     def get_current_trace_id(self):
         return "trace-123"
 
+    def get_current_observation_id(self):
+        return f"obs-{len(self.observations)}"  # the newest step is the current one
+
+    def get_trace_url(self, trace_id=None):
+        return f"http://langfuse.test/trace/{trace_id}"
+
     def create_score(self, **kwargs):
         self.scores.append(kwargs)
 

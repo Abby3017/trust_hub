@@ -70,9 +70,10 @@ def _safe(factory) -> Iterator[Any]:
 class Handle:
     """What a span gives the caller: update it, read its trace id. Does nothing when tracing is off."""
 
-    def __init__(self, observation: Any = None, trace_id: str | None = None) -> None:
+    def __init__(self, observation: Any = None, trace_id: str | None = None, observation_id: str | None = None) -> None:
         self._obs = observation
         self.trace_id = trace_id
+        self.observation_id = observation_id  # lets a score attach to this exact step, for example one AI call
 
     def update(self, **fields: Any) -> None:
         if self._obs is None:
@@ -93,6 +94,13 @@ def _trace_id() -> str | None:
         return None
 
 
+def _observation_id() -> str | None:
+    try:
+        return _client().get_current_observation_id()
+    except Exception:
+        return None
+
+
 @contextmanager
 def span(name: str, as_type: str = "span", **fields: Any) -> Iterator[Handle]:
     """A step inside the current trace. as_type='generation' for an LLM call (model, input, usage_details, cost_details)."""
@@ -100,7 +108,7 @@ def span(name: str, as_type: str = "span", **fields: Any) -> Iterator[Handle]:
         yield _OFF
         return
     with _safe(lambda: _client().start_as_current_observation(name=name, as_type=as_type, **fields)) as obs:
-        yield Handle(obs, _trace_id()) if obs is not None else _OFF
+        yield Handle(obs, _trace_id(), _observation_id()) if obs is not None else _OFF
 
 
 @contextmanager
@@ -114,12 +122,13 @@ def trace(name: str, session_id: str, tags: list[str], metadata: dict[str, str],
             yield root
 
 
-def score(trace_id: str | None, name: str, value: float | str, data_type: str = "CATEGORICAL", comment: str | None = None) -> None:
-    """Attach a score or note to an existing trace, for example the reviewer's decision."""
+def score(trace_id: str | None, name: str, value: float | str, data_type: str = "CATEGORICAL", comment: str | None = None, observation_id: str | None = None) -> None:
+    """Attach a score or note to an existing trace, or to one step of it when observation_id is given."""
     if not trace_id or not enabled():
         return
     try:
-        _client().create_score(trace_id=trace_id, name=name, value=value, data_type=data_type, comment=comment)
+        extra = {"observation_id": observation_id} if observation_id else {}
+        _client().create_score(trace_id=trace_id, name=name, value=value, data_type=data_type, comment=comment, **extra)
     except Exception as exc:
         _warn("score", exc)
 
@@ -182,4 +191,14 @@ def run_dataset_experiment(dataset: str, items: list[dict], run_name: str, task,
         return getattr(result, "dataset_run_url", None)
     except Exception as exc:
         _warn("run_dataset_experiment", exc)
+        return None
+
+
+def trace_url(trace_id: str | None) -> str | None:
+    """A link that opens this trace in Langfuse, or None when tracing is off."""
+    if not trace_id or not enabled():
+        return None
+    try:
+        return _client().get_trace_url(trace_id=trace_id)
+    except Exception:
         return None
