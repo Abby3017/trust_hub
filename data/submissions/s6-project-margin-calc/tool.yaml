@@ -7,3 +7,4 @@ team: project-controls
 purpose: Calculates project margin from ERP cost data. Read-only; uses the approved ERP connector.
 data_class: internal
 connectors: [oracle-erp-read]
+regions: [us, uk]

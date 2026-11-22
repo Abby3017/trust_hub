@@ -6,3 +6,4 @@ owner: ravi.p
 team: project-controls
 purpose: Formats the weekly cost report for the project team.
 data_class: internal
+regions: [us, uk]

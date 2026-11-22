@@ -22,7 +22,7 @@ def parts():
 
 
 def make_manifest(**over) -> Manifest:
-    base = dict(name="t", type="skill", owner="priya.n", team="finance", purpose="p", data_class="public")
+    base = dict(name="t", type="skill", owner="priya.n", team="finance", purpose="p", data_class="public", regions=["uk"])
     return Manifest(**{**base, **over})
 
 

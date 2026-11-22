@@ -5,3 +5,4 @@ team: finance
 purpose: Reports how long vendor payments have been outstanding, grouped into ageing buckets.
 data_class: internal
 connectors: [oracle-erp-read]
+regions: [uk, eu]

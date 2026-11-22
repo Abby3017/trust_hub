@@ -1,7 +1,7 @@
 from enum import IntEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
 
 
 class Tier(IntEnum):
@@ -81,8 +81,15 @@ class Manifest(BaseModel):
     writes: list[str] = Field(default_factory=list)
     egress: list[str] = Field(default_factory=list)
     llm: Llm = Field(default_factory=Llm)
-    regions: list[str] = Field(default_factory=list)  # where it will be used, e.g. eu, uk
+    regions: list[str]  # required: where it will be used, e.g. eu, uk, us. The country-law packs run per region.
     privacy: Privacy = Field(default_factory=Privacy)
+
+    @field_validator("regions")
+    @classmethod
+    def _at_least_one_region(cls, value: list[str]) -> list[str]:
+        if not value:
+            raise ValueError("declare at least one region where the tool will be used, for example regions: [uk]")
+        return value
 
     @model_validator(mode="after")
     def _code_needs_language_and_entrypoint(self) -> "Manifest":

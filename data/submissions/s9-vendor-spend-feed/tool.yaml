@@ -7,3 +7,4 @@ team: project-controls
 purpose: Feeds vendor spend from the ERP to a dashboard. Read-only.
 data_class: internal
 connectors: [oracle-erp-read, sharepoint-read]
+regions: [us, uk]

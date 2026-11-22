@@ -7,3 +7,4 @@ team: project-controls
 purpose: Lists the documents added to the project SharePoint site this week.
 data_class: internal
 connectors: [sharepoint-read]
+regions: [us, uk]

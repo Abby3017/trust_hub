@@ -74,8 +74,9 @@ def test_region_without_a_pack_is_not_silently_approved(packs):
     assert outcome(packs, regions=["jp"]).region_status("jp") == "review"
 
 
-def test_tool_without_regions_has_no_region_findings(packs):
-    assert evaluate_regions(make_manifest(), packs) == []
+def test_a_tool_with_no_personal_data_is_ok_in_every_region_it_names(packs):
+    d = outcome(packs, regions=["us", "uk", "eu"])
+    assert d.findings == [] and [d.region_status(r) for r in d.regions] == ["ok", "ok", "ok"]
 
 
 def test_tool_blocked_in_every_region_cannot_be_approved(parts, tmp_path):

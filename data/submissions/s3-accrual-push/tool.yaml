@@ -6,3 +6,4 @@ purpose: Posts month-end accruals to the ERP after manager approval.
 data_class: confidential
 connectors: [oracle-erp-read, oracle-erp-write]
 writes: [oracle-erp-write]
+regions: [uk, eu]

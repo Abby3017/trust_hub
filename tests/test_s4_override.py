@@ -55,7 +55,7 @@ def test_a_dropped_citation_never_changes_a_decision():
         assert not [e for e in audit.events(result.id) if e["event"] == "fact_overridden"]
 
 
-def test_summary_is_just_the_tier_when_there_are_no_regions_or_it_is_blocked(parts):
+def test_summary_names_the_regions_unless_the_tool_is_blocked(parts):
     service, _, _ = parts
-    assert service.check(SUBMISSIONS / "s1-finance-gl-cleaner").decision.summary() == "Tier 1"
+    assert service.check(SUBMISSIONS / "s1-finance-gl-cleaner").decision.summary() == "Tier 1 (approvable in: UK, EU)"
     assert service.check(SUBMISSIONS / "s2-ap-vendor-sync").decision.summary() == "Blocked"

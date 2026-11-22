@@ -8,3 +8,9 @@ purpose: Flags timesheets where the hours are well above the contract hours held
 data_class: confidential
 personal_data: true
 connectors: [hr-roster-read]
+regions: [uk, eu]
+privacy:
+  data_location: uk
+  categories: [name, employee_id, hours_worked]
+  lawful_basis: legitimate_interests
+  retention_days: 90
