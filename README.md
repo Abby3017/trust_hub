@@ -34,3 +34,5 @@ Status, findings, law references and duplicate matches are real gate output. **U
 
 A submission is a folder: `tool.yaml` (it must declare `regions`, where the tool will be used) plus `workflow.json` (n8n), `SKILL.md`, or the code file named in `entrypoint`.
 Logs go to `gate.log` (one JSON object per line); the database is `gate.db`.
+
+**Browser tests:** `uv run playwright install chromium` once, then `uv run pytest -m e2e` starts the real app and clicks through the upload, similar-tool link, law finding and manager flows. They are skipped by the normal `pytest` run. Set `E2E_SHOTS=<folder>` to save screenshots.

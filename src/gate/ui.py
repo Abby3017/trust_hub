@@ -88,7 +88,8 @@ def _similar_list(similar: list[SimilarTool], key: str, links: bool = True) -> N
 def _evidence(item: StoredSubmission, mock: MockActivity, key: str, links: bool = True) -> None:
     m, d = item.manifest, item.decision
     st.subheader(m.name)
-    st.markdown(f"{_status(item)} **{d.summary()}** · {m.type} · v{m.version} · owner {m.owner} ({m.team})")
+    headline = _status(item) + ("" if d.summary() == display_status(item) else f" **{d.summary()}**")
+    st.markdown(f"{headline} · {m.type} · v{m.version} · owner {m.owner} ({m.team})")
     st.write(f"**Use case:** {m.purpose}")
     st.markdown(f"**Regions:** {_regions(item)}")
     left, right = st.columns([3, 2])
@@ -146,11 +147,19 @@ def _builder_view(who: str, items: list[StoredSubmission], service, store, mock:
 
 
 def _upload_tab(who: str, service, store, mock: MockActivity) -> None:
-    st.caption("Drag in `tool.yaml` plus your tool's file (SKILL.md, workflow.json, main.py or main.ts). Ready-made examples are in the demo_uploads/ folder.")
-    uploaded = st.file_uploader("Tool files", accept_multiple_files=True, key="upload")
-    if not uploaded:
-        return
-    files = {f.name: f.getvalue() for f in uploaded}
+    st.caption("Drag in `tool.yaml` plus your tool's file (SKILL.md, workflow.json, main.py or main.ts). Ready-made examples are in the demo_uploads/ folder. The box clears after each submit, so the next upload starts fresh.")
+    round_ = st.session_state.get("upload_round", 0)
+    uploaded = st.file_uploader("Tool files", accept_multiple_files=True, key=f"upload-{round_}")
+    if uploaded:
+        _upload_actions(who, service, {f.name: f.getvalue() for f in uploaded}, round_)
+    submitted = st.session_state.get("submitted")
+    if submitted and (item := next((i for i in store.all() if i.id == submitted), None)):
+        st.divider()
+        st.markdown("#### Result for the tool you just submitted (it is now under My tools)")
+        _evidence(item, mock, "upload-result")
+
+
+def _upload_actions(who: str, service, files: dict[str, bytes], round_: int) -> None:
     try:
         manifest = preview_upload(files)
     except GateError as exc:
@@ -172,10 +181,9 @@ def _upload_tab(who: str, service, store, mock: MockActivity) -> None:
             st.success("Nothing similar in the catalogue. Go ahead and push.")
     if submit.button("2. Submit to the gate", type="primary", width="stretch"):
         st.session_state["submitted"] = submit_upload(service, files).id
-    if (submitted := st.session_state.get("submitted")) and (item := next((i for i in store.all() if i.id == submitted), None)):
-        st.divider()
-        st.markdown("#### Result for the tool you just submitted (it is now under My tools)")
-        _evidence(item, mock, "upload-result")
+        st.session_state["upload_round"] = round_ + 1  # a new uploader key empties the box
+        st.session_state.pop("checked", None)
+        st.rerun()  # so the tiles and the My tools table include the new tool
 
 
 def _row(i: StoredSubmission, mock: MockActivity) -> dict:

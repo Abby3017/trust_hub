@@ -12,8 +12,13 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["pytest>=8"]
+dev = [
+    "playwright>=1.65.2",
+    "pytest>=8",
+]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
+addopts = "-m 'not e2e'"
+markers = ["e2e: browser tests; need Chromium (uv run playwright install chromium); run with -m e2e"]

@@ -1,0 +1,163 @@
+"""Browser tests: start the real app and click through it with Playwright.
+Needs Chromium once: `uv run playwright install chromium`. Run: `uv run pytest -m e2e`.
+Set E2E_SHOTS=<folder> to save a screenshot after each step."""
+import os
+import socket
+import subprocess
+import time
+import urllib.request
+from pathlib import Path
+
+import pytest
+from playwright.sync_api import Page, sync_playwright
+
+pytestmark = pytest.mark.e2e
+
+ROOT = Path(__file__).resolve().parents[2]
+UPLOADS = ROOT / "demo_uploads"
+
+
+def _free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("", 0))
+        return s.getsockname()[1]
+
+
+@pytest.fixture(scope="module")
+def base_url(tmp_path_factory):
+    port = _free_port()
+    env = {**os.environ, "PYTHONPATH": str(ROOT / "src"), "GATE_DEMO_DB": str(tmp_path_factory.mktemp("e2e") / "demo.db")}
+    server = subprocess.Popen(["uv", "run", "streamlit", "run", "src/gate/ui.py", "--server.headless", "true", "--server.port", str(port)], cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        for _ in range(60):
+            try:
+                urllib.request.urlopen(f"http://localhost:{port}/_stcore/health", timeout=1)
+                break
+            except Exception:
+                time.sleep(0.5)
+        yield f"http://localhost:{port}"
+    finally:
+        server.terminate()
+        server.wait(timeout=10)
+
+
+@pytest.fixture(scope="module")
+def browser():
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        yield b
+        b.close()
+
+
+@pytest.fixture
+def page(browser, base_url):
+    pg = browser.new_page(viewport={"width": 1500, "height": 1500})
+    errors: list[str] = []
+    pg.on("pageerror", lambda e: errors.append(str(e)))
+    pg.goto(base_url)
+    pg.get_by_role("heading", name="My tools: priya.n").wait_for(timeout=30000)
+    pg.get_by_role("button", name="Reset demo data").click()  # every test starts from the scripted state, through the real button
+    pg.wait_for_timeout(2500)
+    pg.get_by_role("heading", name="My tools: priya.n").wait_for()
+    yield pg
+    assert errors == [], f"browser errors: {errors}"
+    pg.close()
+
+
+def shot(page: Page, name: str) -> None:
+    if folder := os.environ.get("E2E_SHOTS"):
+        Path(folder).mkdir(parents=True, exist_ok=True)
+        page.screenshot(path=Path(folder) / f"{name}.png", full_page=True)
+
+
+def tile(page: Page, label: str) -> str:
+    return page.get_by_test_id("stMetric").filter(has_text=label).first.inner_text().split("\n")[-1].strip()
+
+
+def pick_person(page: Page, label: str) -> None:
+    page.get_by_role("combobox", name="Person").click()
+    page.get_by_role("option", name=label).click()
+    page.wait_for_timeout(1200)
+
+
+def upload(page: Page, folder: str) -> None:
+    page.get_by_role("tab", name="Upload a tool").click()
+    page.locator("input[type=file]").set_input_files([str(p) for p in sorted((UPLOADS / folder).iterdir()) if p.is_file()])
+    page.wait_for_timeout(1500)
+
+
+def submit(page: Page) -> None:
+    page.get_by_role("button", name="2. Submit to the gate").click()
+    page.get_by_text("Result for the tool you just submitted").wait_for(timeout=15000)
+    page.wait_for_timeout(1000)
+
+
+def test_priya_uploads_a_good_skill_and_the_page_refreshes(page):
+    assert tile(page, "Tools I built") == "2"
+    upload(page, "1-good-skill-priya")
+    shot(page, "1-preview")
+    submit(page)
+    shot(page, "2-good-skill-result")
+    assert "Tier 0 (approvable in: US, UK, EU)" in page.inner_text("body")
+    assert tile(page, "Tools I built") == "3"  # the tiles refreshed after the submit
+    assert page.get_by_test_id("stFileUploaderFile").count() == 0  # the box cleared for the next upload
+
+
+def test_two_uploads_in_a_row_do_not_mix_their_files(page):
+    upload(page, "1-good-skill-priya")
+    submit(page)
+    upload(page, "2-good-workflow-priya")
+    page.get_by_text("accrual-push-with-approval").first.wait_for()
+    submit(page)
+    assert "Tier 2 (approvable in: UK, EU)" in page.inner_text("body")
+    assert page.get_by_test_id("stFileUploaderFile").count() == 0
+
+
+def test_david_uploads_the_bad_python_tool_and_sees_where_the_law_fails(page):
+    pick_person(page, "david.c (project-controls)")
+    upload(page, "3-bad-python-david")
+    submit(page)
+    shot(page, "3-bad-python-result")
+    body = page.inner_text("body")
+    assert "Blocked Blocked" not in body.replace("\n", " ")
+    assert "[EU] Personal data goes to us" in body and "[UK] No lawful basis declared" in body
+    assert "Triggered by AI-verified code fact @ main.py:7" in body
+    page.get_by_text("Which law, and what it requires: GDPR Art. 44-46").first.click()
+    page.wait_for_timeout(500)
+    shot(page, "4-law-expanded")
+    assert "Chapter V" in page.inner_text("body")
+
+
+def test_checking_first_links_to_the_similar_tool(page):
+    pick_person(page, "david.c (project-controls)")
+    upload(page, "4-good-typescript-david")
+    page.get_by_role("button", name="1. Check for similar tools first").click()
+    page.get_by_text("already exists").wait_for(timeout=10000)
+    page.get_by_role("button", name="Open →").first.click()
+    dialog = page.get_by_role("dialog")
+    dialog.get_by_text("sharepoint-weekly-digest").first.wait_for(timeout=10000)
+    shot(page, "5-similar-dialog")
+    assert dialog.get_by_text("Lists the documents added to the project SharePoint site this week").count() == 1
+    page.keyboard.press("Escape")
+    assert page.get_by_role("button", name="2. Submit to the gate").count() == 1  # the upload is still there behind the dialog
+
+
+def test_a_tool_can_only_be_uploaded_by_its_owner(page):
+    upload(page, "3-bad-python-david")  # priya.n is selected
+    assert "names david.c as the owner" in page.inner_text("body")
+    assert page.get_by_role("button", name="2. Submit to the gate").count() == 0
+
+
+def test_manager_reviews_and_the_fork_button_is_honest(page):
+    page.get_by_text("Manager", exact=True).click()
+    page.get_by_role("heading", name="My team: finance").wait_for()
+    shot(page, "6-manager")
+    assert tile(page, "Awaiting review") == "1"
+    page.get_by_role("button", name="Fork this tool").first.click()
+    page.get_by_text("Forking is not implemented in this prototype").wait_for(timeout=5000)
+    approved_before = int(tile(page, "Approved"))
+    page.get_by_role("button", name="Approve").click()  # the first queue item is gl-extract-cleaner
+    page.wait_for_function("document.body.innerText.includes('Awaiting review')")
+    page.wait_for_timeout(1500)
+    assert tile(page, "Awaiting review") == "0" and int(tile(page, "Approved")) == approved_before + 1
+    shot(page, "7-manager-after-approve")

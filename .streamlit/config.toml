@@ -1,0 +1,6 @@
+# Demo is run locally and recorded: hide the Deploy button and skip the usage-stats prompt.
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false
