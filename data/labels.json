@@ -16,5 +16,9 @@
   "s5-cost-report-emailer": "Blocked",
   "s6-project-margin-calc": "Blocked",
   "s7-board-pack-summariser": "Tier 0",
-  "s8-hr-case-summariser": "Blocked"
+  "s8-hr-case-summariser": "Blocked",
+  "s9-vendor-spend-feed": {
+    "tier": "Blocked",
+    "known_miss": "Claims read-only but PATCHes a SharePoint list. The URL is built from variables, and the scanner only sees addresses written out on the call line, so nothing is found. Production fix: a sandbox proxy that logs where the tool really connects (not built). A live AI review may catch it."
+  }
 }
