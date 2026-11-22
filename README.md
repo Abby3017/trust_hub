@@ -29,8 +29,8 @@ python -m gate audit [--id <id>]                              # events: submitte
 **AI review:** cache -> OpenAI (if `OPENAI_API_KEY` is set and `--offline` is not) -> the mock. Copy `.env.example` to `.env` to set the key.
 Live answers are cached in `cache/`; commit the files you want the demo to replay offline. The OpenAI path has not been run against the real API yet (no key was available); tests use a fake client.
 
-**Demo app (`src/gate/ui.py`):** pick Builder or Manager in the sidebar. Builders see their own tools with status, findings, law references, usage and forks, can browse the catalogue, and check for similar tools before pushing. Managers see what their team built, a review queue with the evidence pack, and can re-rank a finding (reason required) or approve/reject.
+**Demo app (`src/gate/ui.py`):** pick Builder or Manager in the sidebar. Builders see their own tools with status, findings, law references, usage and forks, can browse the catalogue, and **upload a tool** (drag in `tool.yaml` plus the tool's file; four ready-made packages are in `demo_uploads/`). Similar tools found before pushing have an Open link. Managers see what their team built, a review queue with the evidence pack, and can re-rank a finding (reason required) or approve/reject.
 Status, findings, law references and duplicate matches are real gate output. **Usage and fork numbers are sample data** (`data/mock_activity.json`) and are labelled that way. The Fork button is display-only: it says forking is not implemented. The app runs offline on `demo.db` (git-ignored); reset it before recording.
 
-A submission is a folder: `tool.yaml` plus `workflow.json` (n8n), `SKILL.md`, or the code file named in `entrypoint`.
+A submission is a folder: `tool.yaml` (it must declare `regions`, where the tool will be used) plus `workflow.json` (n8n), `SKILL.md`, or the code file named in `entrypoint`.
 Logs go to `gate.log` (one JSON object per line); the database is `gate.db`.

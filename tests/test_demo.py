@@ -64,7 +64,7 @@ def test_finding_counts_read_in_severity_order(parts):
 def test_builder_view_opens_with_that_persons_tools(demo_db):
     at = AppTest.from_file(UI, default_timeout=60).run()
     assert not at.exception and at.header[0].value.startswith("My tools: ")
-    assert {t.label for t in at.tabs} == {"My tools", "Catalogue", "Check before pushing"}
+    assert {t.label for t in at.tabs} == {"My tools", "Catalogue", "Upload a tool"}
 
 
 def test_sample_numbers_are_labelled_as_sample_data(demo_db):
@@ -92,3 +92,86 @@ def test_manager_approves_and_the_reset_button_restores_the_demo(demo_db):
     assert not at.exception and statuses(demo_db)["gl-extract-cleaner"] == "Approved"
     next(b for b in at.sidebar.button if b.label == "Reset demo data").click().run()
     assert not at.exception and statuses(demo_db)["gl-extract-cleaner"] == "In review"
+
+
+def test_a_similar_tool_has_a_link_that_opens_its_page(demo_db):
+    at = AppTest.from_file(UI, default_timeout=60).run()
+    at.sidebar.radio[0].set_value("Manager").run()  # priya.n: the queue holds gl-extract-cleaner, a likely duplicate of gl-cleaner
+    next(b for b in at.button if b.key.startswith("open-queue-")).click().run()
+    assert not at.exception
+    assert "gl-cleaner" in [s.value for s in at.subheader]  # the dialog shows the similar tool's own page
+
+
+def test_an_old_demo_database_is_rebuilt_instead_of_crashing(demo_db):
+    import sqlite3
+
+    reset_demo(DATA, demo_db)
+    conn = sqlite3.connect(demo_db)
+    conn.execute("UPDATE submissions SET manifest = json_set(manifest, '$.regions', json('[]'))")  # as stored before regions were mandatory
+    conn.commit()
+    conn.close()
+    at = AppTest.from_file(UI, default_timeout=60).run()
+    assert not at.exception and len(statuses(demo_db)) == 14
+
+
+class FakeUpload:
+    """What st.file_uploader returns for one dropped file."""
+
+    def __init__(self, path):
+        self.name, self._data = path.name, path.read_bytes()
+
+    def getvalue(self):
+        return self._data
+
+
+def upload_app(monkeypatch, package, who):
+    files = [FakeUpload(p) for p in sorted((ROOT / "demo_uploads" / package).iterdir()) if p.is_file()]
+    monkeypatch.setattr(st, "file_uploader", lambda *a, **k: files)
+    at = AppTest.from_file(UI, default_timeout=60).run()
+    at.sidebar.selectbox[0].set_value(who).run()
+    return at
+
+
+def press(at, label_start):
+    next(b for b in at.button if b.label.startswith(label_start)).click().run()
+
+
+def test_priya_uploads_her_good_tools_and_they_appear_under_her_name(demo_db, monkeypatch):
+    for package, name, summary in [("1-good-skill-priya", "month-end-close-checklist", "Tier 0"), ("2-good-workflow-priya", "accrual-push-with-approval", "Tier 2")]:
+        at = upload_app(monkeypatch, package, "priya.n")
+        press(at, "2. Submit")
+        assert not at.exception
+        assert any(summary in m.value and "approvable in" in m.value for m in at.markdown), f"{name} result not shown"
+        assert statuses(demo_db)[name] == "In review"
+
+
+def test_david_uploads_the_bad_python_tool_and_sees_where_the_law_fails(demo_db, monkeypatch):
+    at = upload_app(monkeypatch, "3-bad-python-david", "david.c")
+    press(at, "2. Submit")
+    assert not at.exception and statuses(demo_db)["staff-cost-exporter"] == "Blocked"
+    text = " ".join(m.value for m in at.markdown)
+    assert "[EU] Personal data goes to us" in text and "[UK] No lawful basis declared" in text
+    assert "Triggered by AI-verified code fact @ main.py:7" in [c.value for c in at.caption]
+    assert any("Which law" in e.label for e in at.expander)
+
+
+def test_david_uploads_the_good_typescript_tool(demo_db, monkeypatch):
+    at = upload_app(monkeypatch, "4-good-typescript-david", "david.c")
+    press(at, "2. Submit")
+    assert not at.exception and statuses(demo_db)["risk-register-reader"] == "In review"
+
+
+def test_a_tool_can_only_be_uploaded_by_its_owner(demo_db, monkeypatch):
+    at = upload_app(monkeypatch, "3-bad-python-david", "priya.n")
+    assert any("names david.c as the owner" in e.value for e in at.error)
+    assert not [b for b in at.button if b.label.startswith("2. Submit")]
+    assert "staff-cost-exporter" not in statuses(demo_db)
+
+
+def test_checking_before_pushing_links_to_the_similar_tool(demo_db, monkeypatch):
+    at = upload_app(monkeypatch, "4-good-typescript-david", "david.c")
+    press(at, "1. Check")
+    assert any("already exists" in w.value for w in at.warning)
+    next(b for b in at.button if (b.key or "").startswith("open-upload-")).click().run()
+    assert not at.exception and "sharepoint-weekly-digest" in [s.value for s in at.subheader]
+    assert "risk-register-reader" not in statuses(demo_db)  # checking first saves nothing

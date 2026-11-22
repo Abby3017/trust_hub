@@ -7,10 +7,10 @@ from pathlib import Path
 import streamlit as st
 
 from gate.app import build_service
-from gate.demo import MockActivity, display_status, finding_counts, load_mock, reset_demo
+from gate.demo import MockActivity, display_status, finding_counts, load_mock, preview_upload, reset_demo, similar_upload, submit_upload
 from gate.errors import GateError
 from gate.llm_review import make_reviewer
-from gate.models import Finding, Severity
+from gate.models import Finding, Severity, SimilarTool
 from gate.store import StoredSubmission
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -22,11 +22,21 @@ SEVERITY_COLOUR = {"Blocker": "red", "High": "red", "Medium": "orange", "Low": "
 SAMPLE = "sample data"
 
 
+def _open_backend():
+    return build_service(DATA, str(DB), reviewer=make_reviewer(DATA, offline=True))
+
+
 @st.cache_resource
 def _backend():
     if not DB.exists():
         reset_demo(DATA, DB)
-    return build_service(DATA, str(DB), reviewer=make_reviewer(DATA, offline=True))
+    backend = _open_backend()
+    try:
+        backend[1].all()
+    except ValueError:  # an older demo.db from before regions were mandatory: rebuild it
+        reset_demo(DATA, DB)
+        backend = _open_backend()
+    return backend
 
 
 @st.cache_data
@@ -60,7 +70,22 @@ def _finding(f: Finding) -> None:
             st.markdown(f"**Provision:** {f.law.provision}\n\n**It requires:** {f.law.requirement}\n\n[Read the text]({f.law.url}) · rule pack: {f.law.pack} {f.law.pack_version} ({f.law.pack_status})")
 
 
-def _evidence(item: StoredSubmission, mock: MockActivity, key: str) -> None:
+@st.dialog("Tool details", width="large")
+def _tool_dialog(item_id: str) -> None:
+    _, store, _ = _backend()
+    _evidence(store.get(item_id), _mock(), "dialog", links=False)
+
+
+def _similar_list(similar: list[SimilarTool], key: str, links: bool = True) -> None:
+    """Each similar tool with a link that opens its full page. A dialog cannot open another dialog, so links=False inside one."""
+    for s in similar:
+        left, right = st.columns([4, 1])
+        left.markdown(f"**{s.name}** ({s.team}, owner {s.owner}): {s.level.replace('-', ' ')}, score {s.score}")
+        if links and right.button("Open →", key=f"open-{key}-{s.id}", type="tertiary"):
+            _tool_dialog(s.id)
+
+
+def _evidence(item: StoredSubmission, mock: MockActivity, key: str, links: bool = True) -> None:
     m, d = item.manifest, item.decision
     st.subheader(m.name)
     st.markdown(f"{_status(item)} **{d.summary()}** · {m.type} · v{m.version} · owner {m.owner} ({m.team})")
@@ -75,8 +100,7 @@ def _evidence(item: StoredSubmission, mock: MockActivity, key: str) -> None:
             st.success("No findings.")
         if d.similar:
             st.markdown("##### Similar tools already in the catalogue (advisory)")
-            for s in d.similar:
-                st.markdown(f"- **{s.name}** ({s.team}, owner {s.owner}): {s.level.replace('-', ' ')}, score {s.score}")
+            _similar_list(d.similar, key, links)
     with right:
         a = mock.of(m.name)
         st.markdown(f"##### Usage ({SAMPLE})")
@@ -98,7 +122,7 @@ def _pick(items: list[StoredSubmission], key: str) -> StoredSubmission | None:
     return chosen
 
 
-def _builder_view(who: str, items: list[StoredSubmission], service, mock: MockActivity) -> None:
+def _builder_view(who: str, items: list[StoredSubmission], service, store, mock: MockActivity) -> None:
     st.header(f"My tools: {who}")
     mine = [i for i in items if i.manifest.owner == who]
     runs = sum(mock.of(i.manifest.name).runs_30d for i in mine)
@@ -106,7 +130,7 @@ def _builder_view(who: str, items: list[StoredSubmission], service, mock: MockAc
     for column, (label, value) in zip(st.columns(5), [("Tools I built", len(mine)), ("Approved", sum(display_status(i) == "Approved" for i in mine)), ("In review or blocked", sum(display_status(i) in ("In review", "Blocked") for i in mine)), (f"Runs, 30 days ({SAMPLE})", runs), (f"Forks ({SAMPLE})", forks)]):
         column.metric(label, value)
 
-    tabs = st.tabs(["My tools", "Catalogue", "Check before pushing"])
+    tabs = st.tabs(["My tools", "Catalogue", "Upload a tool"])
     with tabs[0]:
         st.dataframe([_row(i, mock) for i in mine], hide_index=True, width="stretch")
         if chosen := _pick(mine, "mine"):
@@ -118,20 +142,40 @@ def _builder_view(who: str, items: list[StoredSubmission], service, mock: MockAc
         if chosen := _pick(approved, "catalogue"):
             _evidence(chosen, mock, "catalogue")
     with tabs[2]:
-        st.caption("Before you push, see whether something like your tool already exists. Pick a folder as if it were on your machine.")
-        folders = sorted(p for p in (DATA / "submissions").iterdir() if p.is_dir())
-        folder = st.selectbox("Tool folder", folders, format_func=lambda p: p.name)
-        if st.button("Check for similar tools"):
-            try:
-                manifest, found = service.similar(folder)
-            except GateError as exc:
-                st.error(str(exc))
-            else:
-                st.markdown(f"**{manifest.name}**: {manifest.purpose}")
-                if not found:
-                    st.success("Nothing similar in the catalogue. Go ahead and push.")
-                for s in found:
-                    st.warning(f"**{s.name}** ({s.team}, owner {s.owner}) looks like a {s.level.replace('-', ' ')} (score {s.score}). Consider reusing it, or say how yours differs.")
+        _upload_tab(who, service, store, mock)
+
+
+def _upload_tab(who: str, service, store, mock: MockActivity) -> None:
+    st.caption("Drag in `tool.yaml` plus your tool's file (SKILL.md, workflow.json, main.py or main.ts). Ready-made examples are in the demo_uploads/ folder.")
+    uploaded = st.file_uploader("Tool files", accept_multiple_files=True, key="upload")
+    if not uploaded:
+        return
+    files = {f.name: f.getvalue() for f in uploaded}
+    try:
+        manifest = preview_upload(files)
+    except GateError as exc:
+        st.error(str(exc))
+        return
+    st.markdown(f"**{manifest.name}** · {manifest.type} · owner {manifest.owner} ({manifest.team}) · regions: {', '.join(r.upper() for r in manifest.regions)}")
+    st.write(f"**Use case:** {manifest.purpose}")
+    if manifest.owner != who:
+        st.error(f"This tool.yaml names {manifest.owner} as the owner. Pick {manifest.owner} in the sidebar to upload it.")
+        return
+    check, submit = st.columns(2)
+    if check.button("1. Check for similar tools first", width="stretch"):
+        st.session_state["checked"] = (manifest.name, similar_upload(service, files)[1])  # kept, so the Open links still exist on the next rerun
+    if (checked := st.session_state.get("checked")) and checked[0] == manifest.name:
+        if checked[1]:
+            st.warning("Something like this already exists. Open it to take a look, then reuse it or say how yours differs.")
+            _similar_list(checked[1], "upload")
+        else:
+            st.success("Nothing similar in the catalogue. Go ahead and push.")
+    if submit.button("2. Submit to the gate", type="primary", width="stretch"):
+        st.session_state["submitted"] = submit_upload(service, files).id
+    if (submitted := st.session_state.get("submitted")) and (item := next((i for i in store.all() if i.id == submitted), None)):
+        st.divider()
+        st.markdown("#### Result for the tool you just submitted (it is now under My tools)")
+        _evidence(item, mock, "upload-result")
 
 
 def _row(i: StoredSubmission, mock: MockActivity) -> dict:
@@ -199,7 +243,7 @@ def main() -> None:
             st.rerun()
     items = store.all()
     if role == "Builder":
-        _builder_view(who, items, service, mock)
+        _builder_view(who, items, service, store, mock)
     else:
         _manager_view(who, items, service, audit, mock)
 
