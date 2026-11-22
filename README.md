@@ -5,7 +5,8 @@ Scanners are mocks behind one `Analyzer` interface (`src/gate/analyzers/base.py`
 Country rules (EU GDPR, UK GDPR) are YAML packs in `data/policy-packs/`; each finding names the provision that failed, what it requires, and the pack's sign-off status.
 Findings have a severity (Blocker, High, Medium, Low, Info); High and above block, and a reviewer can change them (logged).
 The duplicate check is advisory: see `src/gate/similarity.py`.
-Plan and scope: `docs/00-overview.md` and `docs/01-iteration-1-skeleton.md` (local only, git-ignored).
+Submission documents (technical design document, executive summary) live in `submission/` and are tracked.
+Plans, research notes and the iteration history live in `docs/`, which is git-ignored on purpose (local only).
 
 ```bash
 uv run --python 3.12 pytest                                   # tests
