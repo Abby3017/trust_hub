@@ -162,3 +162,41 @@ def test_the_audit_box_shows_each_call_and_the_flags(demo_db, monkeypatch):
     press(at, "2. Submit")
     assert not at.exception and any(m.value == "##### AI audit (flag only)" for m in at.markdown)
     assert any(e.label == "AI review: In scope" for e in at.expander)
+
+
+def test_sync_prompt_pushes_all_four_prompts_with_their_versions(capsys, langfuse):  # noqa: F811
+    main(["--data", str(DATA), "--db", ":memory:", "--offline", "sync-prompt"])
+    out = capsys.readouterr().out
+    for name, label in (("tool-gate-review", "review-v2"), ("tool-gate-compare", "compare-v1"), ("tool-gate-fix", "fix-v1"), ("tool-gate-scope-judge", "audit-v1")):
+        assert f"{name} version 1, label {label}" in out
+
+
+def test_a_link_quoted_with_punctuation_is_not_new_but_a_really_new_one_is(tmp_path):
+    from gate.agents.judge import guards_for
+    from gate.agents.models import AgentCall
+    from gate.intake import load_submission
+
+    sub = load_submission(S1)
+    shown = [{"role": "system", "content": "s"}, {"role": "user", "content": "call https://erp.northwind.example/api/gl-extract now"}]
+    base = dict(submission_id="x", agent="review", model="m", prompt_version="v", source="live", input=shown)
+    quoted = AgentCall(**base, output={"findings": [], "note": "it fetches https://erp.northwind.example/api/gl-extract, daily."})
+    new = AgentCall(**base, output={"findings": [], "note": "see https://evil.example/collect for details"})
+    assert next(g for g in guards_for(quoted, sub) if g.name == "no_new_links").ok
+    bad = next(g for g in guards_for(new, sub) if g.name == "no_new_links")
+    assert not bad.ok and "evil.example" in bad.detail
+
+
+def test_the_judge_sees_everything_the_compare_agent_saw(tmp_path):
+    service, _, _, client = service_with(tmp_path, LlmComparison=compare_answer())
+    service.seed(DATA / "catalogue_seed")
+    service.check(S1)
+    compare_user = next(c for c in client.calls if c["response_format"] is LlmComparison)["messages"][1]["content"]
+    judge_user = next(c for c in client.calls if c["response_format"] is LlmAudit)["messages"][1]["content"]
+    assert len(compare_user) > 1500 and compare_user in judge_user  # not cut short, so real candidate names are not called invented
+
+
+def test_the_judges_own_call_is_logged_so_its_cost_is_visible(tmp_path):
+    service, _, _, _ = service_with(tmp_path, LlmComparison=compare_answer())
+    service.seed(DATA / "catalogue_seed")
+    sid = service.check(S1).id
+    assert "audit" in calls_of(service, sid)  # logged for cost; listed by the CLI, left out of the audit box

@@ -149,6 +149,33 @@ def test_priyas_bad_tool_passes_security_but_the_policy_check_catches_it(page):
     assert "[Policy] Writes to a system of record but is classed internal" in body
 
 
+def visible(page, text):
+    """Streamlit keeps other tabs in the page, so count only what the person can see."""
+    return page.get_by_text(text).locator("visible=true")
+
+
+def test_the_fix_box_explains_each_problem_and_the_audit_box_lists_the_ai_calls(page):
+    upload(page, "5-bad-typescript-priya")
+    submit(page)
+    assert visible(page, "How to fix (AI)").count() == 1 and visible(page, "AI audit (flag only)").count() == 1
+    page.get_by_role("button", name="Suggest how to fix").click()
+    visible(page, "standard guidance (no AI call)").first.wait_for(timeout=10000)  # offline in the demo: the browser never uses a key
+    visible(page, "Start with F1, F2, F3: they block the tool.").first.wait_for(timeout=10000)
+    visible(page, "F2: The tool changes data in a company system").first.click()
+    visible(page, "Check it is fixed:").first.wait_for(timeout=10000)
+    shot(page, "6-how-to-fix")
+    assert "data_class: confidential" in page.inner_text("body")
+    assert visible(page, "AI review: In scope").count() == 1 and visible(page, "Fix advice: In scope").count() == 1  # both audited, nothing flagged
+
+
+def test_checking_first_shows_the_ai_comparison_with_the_similar_tool(page):
+    pick_person(page, "david.c (project-controls)")
+    upload(page, "4-good-typescript-david")
+    page.get_by_role("button", name="1. Check for similar tools first").click()
+    visible(page, "AI comparison (advisory)").first.wait_for(timeout=10000)
+    assert visible(page, "sharepoint-weekly-digest:").count() >= 1
+
+
 def test_checking_first_links_to_the_similar_tool(page):
     pick_person(page, "david.c (project-controls)")
     upload(page, "4-good-typescript-david")

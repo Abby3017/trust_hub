@@ -59,11 +59,17 @@ def _print_advice(name: str, advice) -> None:
             print(f"     check: {s.how_to_verify}")
 
 
+def prompts_to_sync() -> list[tuple[str, str, str]]:
+    from gate.agents import advise, compare, judge
+
+    return [(PROMPT_NAME, SYSTEM_PROMPT, PROMPT_VERSION)] + [(m.SPEC.prompt_name, m.SPEC.system, m.SPEC.version) for m in (compare, advise, judge)]
+
+
 def _print_agents(name: str, calls) -> None:
     print(f"AI calls for {name} and the audit of each:")
     for c in calls:
         how = "offline, no AI call" if c.source == "mock" else f"{c.model}, {c.source}"
-        status = c.audit.status.upper() if c.audit else "NOT AUDITED"
+        status = c.audit.status.upper() if c.audit else "the auditor itself, not audited" if c.agent == "audit" else "NOT AUDITED"
         print(f"  - {c.agent} ({how}; prompt {c.prompt_version}; {c.input_tokens} tokens): {status}")
         if c.audit:
             for issue in c.audit.issues:
@@ -152,7 +158,7 @@ def _parser() -> argparse.ArgumentParser:
     ev = sub.add_parser("eval", help="grade every submission against labels.json and write a report")
     ev.add_argument("--out", type=Path, default=Path("eval_report.md"))
     ev.add_argument("--trace", nargs="?", const="", metavar="RUN_NAME", help="also record this eval as a named Langfuse run (default name: model-promptversion-date)")
-    sub.add_parser("sync-prompt", help="push the review prompt to Langfuse as a new version, labelled with PROMPT_VERSION")
+    sub.add_parser("sync-prompt", help="push the four AI prompts (review, compare, fix, audit) to Langfuse as new versions, each labelled with its version")
 
     reset = sub.add_parser("demo-reset", help="rebuild the demo database (default demo.db) in its scripted state")
     reset.add_argument("--demo-db", type=Path, default=Path("demo.db"))
@@ -210,7 +216,8 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"{name}: {status}")
             print(f"Demo database rebuilt at {args.demo_db}")
         elif args.command == "sync-prompt":
-            print(tracing.sync_prompt(PROMPT_NAME, SYSTEM_PROMPT, PROMPT_VERSION, f"prompt {PROMPT_VERSION}"))
+            for name, text, version in prompts_to_sync():
+                print(tracing.sync_prompt(name, text, version, f"prompt {version}"))
         elif args.command == "catalogue":
             for item in store.catalogue():
                 m = item.manifest

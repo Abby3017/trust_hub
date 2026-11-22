@@ -170,7 +170,7 @@ AGENT_TEXT = {"review": "AI review", "compare": "AI comparison", "fix": "Fix adv
 def _audit_box(item: StoredSubmission) -> None:
     """The auditor's verdict on each AI call made for this tool. It only flags: nothing is hidden and no decision changes."""
     service, _, _ = _backend()
-    calls = service.agent_calls(item.id)
+    calls = [c for c in service.agent_calls(item.id) if c.agent in AGENT_TEXT]  # the judge's own call is not itself audited
     if not calls:
         return
     st.markdown("##### AI audit (flag only)")
