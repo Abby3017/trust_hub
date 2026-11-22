@@ -4,6 +4,7 @@ from pathlib import Path
 from gate.app import build_service
 from dotenv import load_dotenv
 
+from gate.demo import reset_demo
 from gate.errors import GateError
 from gate.eval import run_eval
 from gate.llm_review import make_reviewer
@@ -91,6 +92,9 @@ def _parser() -> argparse.ArgumentParser:
     ev = sub.add_parser("eval", help="grade every submission against labels.json and write a report")
     ev.add_argument("--out", type=Path, default=Path("eval_report.md"))
 
+    reset = sub.add_parser("demo-reset", help="rebuild the demo database (default demo.db) in its scripted state")
+    reset.add_argument("--demo-db", type=Path, default=Path("demo.db"))
+
     sub.add_parser("catalogue", help="list approved tools")
     sub.add_parser("audit", help="show the audit log").add_argument("--id")
     sub.add_parser("packs", help="list country rule packs and their sign-off status").add_argument("--online", action="store_true", help="also check each cited source page")
@@ -128,6 +132,10 @@ def main(argv: list[str] | None = None) -> int:
             args.out.write_text(report.to_markdown())
             print(report.to_markdown())
             print(f"Written to {args.out}")
+        elif args.command == "demo-reset":
+            for name, status in reset_demo(args.data, args.demo_db).items():
+                print(f"{name}: {status}")
+            print(f"Demo database rebuilt at {args.demo_db}")
         elif args.command == "catalogue":
             for item in store.catalogue():
                 m = item.manifest

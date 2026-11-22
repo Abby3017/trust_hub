@@ -48,6 +48,10 @@ class SubmissionStore:
         with self._conn:
             self._conn.execute("UPDATE submissions SET status = ? WHERE id = ?", (status, sid))
 
+    def all(self) -> list[StoredSubmission]:
+        rows = self._conn.execute("SELECT * FROM submissions ORDER BY created_at, rowid").fetchall()
+        return [self._to_model(r) for r in rows]
+
     def catalogue(self) -> list[StoredSubmission]:
         rows = self._conn.execute("SELECT * FROM submissions WHERE status = 'approved' ORDER BY created_at").fetchall()
         return [self._to_model(r) for r in rows]

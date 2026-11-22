@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS events (
 
 
 def connect(path: str) -> sqlite3.Connection:
-    conn = sqlite3.connect(path)
+    conn = sqlite3.connect(path, check_same_thread=False)  # Streamlit runs each rerun in its own thread; single-user demo
     conn.row_factory = sqlite3.Row
     conn.executescript(SCHEMA)
     return conn

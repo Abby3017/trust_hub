@@ -18,6 +18,8 @@ python -m gate show <id>                                      # what a reviewer 
 python -m gate severity <id> F1 low --by me --reason "..."    # reviewer re-ranks a finding (Blocker/High/Medium/Low/Info)
 python -m gate eval                                            # grade every submission against data/labels.json; writes eval_report.md
 python -m gate --offline check <folder>                       # never call OpenAI (replay cache, else mock)
+PYTHONPATH=src uv run streamlit run src/gate/ui.py            # demo app: one app, view as Builder or Manager
+python -m gate demo-reset                                     # rebuild demo.db in its scripted state (also a button in the app)
 python -m gate packs --online                                 # list country rule packs; check each cited law page
 python -m gate review <id> approved --by security.lead        # or rejected; Blocked tools cannot be approved
 python -m gate catalogue                                      # approved tools
@@ -26,6 +28,9 @@ python -m gate audit [--id <id>]                              # events: submitte
 
 **AI review:** cache -> OpenAI (if `OPENAI_API_KEY` is set and `--offline` is not) -> the mock. Copy `.env.example` to `.env` to set the key.
 Live answers are cached in `cache/`; commit the files you want the demo to replay offline. The OpenAI path has not been run against the real API yet (no key was available); tests use a fake client.
+
+**Demo app (`src/gate/ui.py`):** pick Builder or Manager in the sidebar. Builders see their own tools with status, findings, law references, usage and forks, can browse the catalogue, and check for similar tools before pushing. Managers see what their team built, a review queue with the evidence pack, and can re-rank a finding (reason required) or approve/reject.
+Status, findings, law references and duplicate matches are real gate output. **Usage and fork numbers are sample data** (`data/mock_activity.json`) and are labelled that way. The Fork button is display-only: it says forking is not implemented. The app runs offline on `demo.db` (git-ignored); reset it before recording.
 
 A submission is a folder: `tool.yaml` plus `workflow.json` (n8n), `SKILL.md`, or the code file named in `entrypoint`.
 Logs go to `gate.log` (one JSON object per line); the database is `gate.db`.

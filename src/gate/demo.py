@@ -1,0 +1,71 @@
+"""Sample data and scripted state for the recorded demo. Usage and fork numbers here are SAMPLE data, not measurements."""
+import json
+from pathlib import Path
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from gate.app import build_service
+from gate.llm_review import make_reviewer
+from gate.models import Decision
+from gate.store import StoredSubmission
+
+DEMO_APPROVED = ["s4-timesheet-anomaly", "s7-board-pack-summariser"]  # reviewed and approved in the scripted state
+DEMO_REJECTED = ["s5-cost-report-emailer"]  # blocked, then rejected
+SEVERITY_ORDER = ["Blocker", "High", "Medium", "Low", "Info"]
+
+
+class Person(BaseModel):
+    team: str
+    role: Literal["builder", "manager"]
+
+
+class Fork(BaseModel):
+    by: str
+    team: str
+    note: str
+    status: str
+
+
+class Activity(BaseModel):
+    runs_30d: int = 0
+    teams_using: dict[str, int] = Field(default_factory=dict)
+    forks: list[Fork] = Field(default_factory=list)
+
+
+class MockActivity(BaseModel):
+    people: dict[str, Person]
+    activity: dict[str, Activity] = Field(default_factory=dict)
+
+    def of(self, tool_name: str) -> Activity:
+        return self.activity.get(tool_name, Activity())
+
+
+def load_mock(data_dir: Path) -> MockActivity:
+    return MockActivity.model_validate_json((data_dir / "mock_activity.json").read_text())
+
+
+def display_status(item: StoredSubmission) -> str:
+    if item.status == "approved":
+        return "Approved"
+    if item.status == "rejected":
+        return "Rejected"
+    return "Blocked" if item.decision.block_reason else "In review"
+
+
+def finding_counts(decision: Decision) -> str:
+    counts = {label: sum(f.severity.label == label for f in decision.findings) for label in SEVERITY_ORDER}
+    return " · ".join(f"{n} {label}" for label, n in counts.items() if n) or "none"
+
+
+def reset_demo(data_dir: Path, db_path: Path) -> dict[str, str]:
+    """Delete the demo database and rebuild it: the seed catalogue approved, every sample submission checked, a few reviewed."""
+    db_path.unlink(missing_ok=True)
+    service, store, _ = build_service(data_dir, str(db_path), reviewer=make_reviewer(data_dir, offline=True))  # offline: cache, else mock; no network
+    service.seed(data_dir / "catalogue_seed")
+    checked = {p.name: service.check(p) for p in sorted((data_dir / "submissions").iterdir()) if p.is_dir()}
+    for name in DEMO_APPROVED:
+        service.review(checked[name].id, "approved", "demo.setup", "scripted demo state")
+    for name in DEMO_REJECTED:
+        service.review(checked[name].id, "rejected", "demo.setup", "scripted demo state")
+    return {item.manifest.name: display_status(item) for item in store.all()}
