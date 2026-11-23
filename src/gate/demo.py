@@ -59,6 +59,40 @@ class MockActivity(BaseModel):
         return self.activity.get(tool_name, Activity())
 
 
+class Desk(BaseModel):
+    label: str
+    person: str
+    covers: str
+
+
+class SignoffRequest(BaseModel):
+    desk: str
+    person: str
+    status: Literal["sent", "waiting", "approved"]
+    when: str
+    because: str  # why this team is asked
+    ai: str  # what the AI audit found that led to it
+
+
+class ToolSignoffs(BaseModel):
+    headline: str
+    requests: list[SignoffRequest]
+
+
+class MockSignoffs(BaseModel):
+    """MOCK-UP: scripted sign-off requests to other teams. Nothing reads these to decide anything, and nothing is sent."""
+
+    desks: dict[str, Desk]
+    tools: dict[str, ToolSignoffs] = Field(default_factory=dict)
+
+    def of(self, tool_name: str) -> ToolSignoffs | None:
+        return self.tools.get(tool_name)
+
+
+def load_signoffs(data_dir: Path) -> MockSignoffs:
+    return MockSignoffs.model_validate_json((data_dir / "mock_signoffs.json").read_text())
+
+
 def usage_from(mock: MockActivity) -> dict[str, Usage]:
     return {name: Usage(runs_30d=a.runs_30d, live_weeks=a.live_weeks) for name, a in mock.activity.items()}
 

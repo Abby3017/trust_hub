@@ -1,0 +1,63 @@
+{
+  "_note": "MOCK-UP. Scripted examples of sign-off requests to other teams. Nothing here is sent or read by the gate; the desks and their people are placeholders, except maria.s who is on the roster.",
+  "desks": {
+    "it-security": {"label": "IT Security", "person": "security.lead", "covers": "Permissions the gate flagged: write access, systems joined in one tool, outside destinations"},
+    "it-platform": {"label": "IT Platform", "person": "it.platform", "covers": "Hosting and support: where the tool runs, a service account, who gets the call when it breaks"},
+    "finance-controller": {"label": "Finance Controller", "person": "finance.controller", "covers": "Finance policy: tools that post to the ERP, who may change them"},
+    "hr-policy": {"label": "HR", "person": "hr.policy", "covers": "People-data policy: anything about staff, decisions about people"},
+    "data-protection": {"label": "Data Protection", "person": "dpo.office", "covers": "Personal data leaving its region, special-category data, DPIAs"},
+    "tool-owner": {"label": "Owner of a similar tool", "person": "", "covers": "The AI found a tool that does the same job: confirm yours is different, or reuse theirs"}
+  },
+  "tools": {
+    "vendor-spend-feed": {
+      "headline": "Waiting for sign-off from IT Security. IT Platform has approved.",
+      "requests": [
+        {
+          "desk": "it-security", "person": "security.lead", "status": "waiting", "when": "sent 2 days ago",
+          "because": "It reads two systems in one tool: the ERP (oracle-erp-read) and SharePoint (sharepoint-read). Joining them needs IT Security's permission.",
+          "ai": "The AI comparison found the same ERP read as vendor-payment-ageing, plus SharePoint on top. It judged them different tools, so this is a new combination of systems, not a copy."
+        },
+        {
+          "desk": "it-platform", "person": "it.platform", "status": "approved", "when": "sent 3 days ago, approved yesterday",
+          "because": "It is code (TypeScript), so someone has to host it and take the support calls. It declares the US and UK only, so it must run there.",
+          "ai": "The AI audit found nothing outside its job. It declares regions us and uk, and the country-law check passed for both."
+        }
+      ]
+    },
+    "gl-extract-cleaner": {
+      "headline": "Waiting for sign-off from the owner of gl-cleaner and from IT Platform.",
+      "requests": [
+        {
+          "desk": "tool-owner", "person": "maria.s", "status": "waiting", "when": "sent 1 day ago",
+          "because": "The AI says this does the same job as gl-cleaner (similarity 0.8, both read oracle-erp-read). Its owner is asked whether yours really differs, or whether you can adopt theirs.",
+          "ai": "AI comparison: same job. Recommendation: reuse. \"Adopt gl-cleaner (owner maria.s, analytics) instead of publishing a copy.\""
+        },
+        {
+          "desk": "it-platform", "person": "it.platform", "status": "waiting", "when": "sent 1 day ago",
+          "because": "It may only run in the UK and EU, so it needs a place to run there, not on the US workflow runner.",
+          "ai": "The AI audit found nothing out of scope. It declares regions uk and eu, and the country-law check passed for both."
+        }
+      ]
+    },
+    "accrual-push-with-approval": {
+      "headline": "Sent to 3 people. It cannot go live until all three approve.",
+      "requests": [
+        {
+          "desk": "it-security", "person": "security.lead", "status": "sent", "when": "sent just now",
+          "because": "It writes to the ERP (oracle-erp-write). A tool that writes needs IT Security's permission first.",
+          "ai": "The AI review found the write sits behind a manager approval step, so the company write rule (CO-02) passes. Giving it the write permission is still a human decision."
+        },
+        {
+          "desk": "finance-controller", "person": "finance.controller", "status": "sent", "when": "sent just now",
+          "because": "It posts journals. Finance policy (FIN-01) says such a tool must be confidential, so that only the finance approvers can change it. The controller confirms who they are.",
+          "ai": "The policy check passed: the tool is declared confidential. The AI audit saw nothing sent outside its job."
+        },
+        {
+          "desk": "it-platform", "person": "it.platform", "status": "sent", "when": "sent just now",
+          "because": "A workflow that writes needs a service account and a place to run. It declares the UK and EU only, so it must run there.",
+          "ai": "The AI compare checked it against gl-cleaner and vendor-payment-ageing: different jobs, nothing to reuse. Regions uk and eu passed the country-law check."
+        }
+      ]
+    }
+  }
+}
