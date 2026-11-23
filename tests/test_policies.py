@@ -71,7 +71,7 @@ def test_project_controls_tools_may_not_write_even_when_only_the_code_shows_it()
 
 
 def test_good_uploads_pass_all_four_checks_and_name_the_policies_used(parts):
-    for name, team_policy in [("1-good-skill-priya", "Finance team policy"), ("2-good-workflow-priya", "Finance team policy"), ("4-good-typescript-david", "Project controls team policy")]:
+    for name, team_policy in [("1-good-skill-priya", "Finance team policy"), ("2-good-workflow-omar", "Finance team policy"), ("4-good-typescript-david", "Project controls team policy")]:
         checks = submit_upload(parts[0], package(name)).decision.checks()
         assert [c.status for c in checks] == ["Passed"] * 4, name
         assert f"Company data policy, {team_policy}" in checks[3].detail

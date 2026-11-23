@@ -8,7 +8,7 @@ import streamlit as st
 
 from gate import tracing
 from gate.app import build_service
-from gate.demo import MockActivity, compare_upload, display_status, failed_checks, finding_counts, load_mock, preview_upload, reset_demo, submit_upload, tool_zip, usage_from, with_value
+from gate.demo import MockActivity, MockSignoffs, compare_upload, display_status, failed_checks, finding_counts, load_mock, load_signoffs, preview_upload, reset_demo, submit_upload, tool_zip, usage_from, with_value
 from gate.errors import GateError
 from gate.llm_review import make_reviewer
 from gate.models import Finding, Manifest, Value, Severity, SimilarTool, SimilarVerdict
@@ -49,6 +49,11 @@ def _backend():
 @st.cache_data
 def _mock() -> MockActivity:
     return load_mock(DATA)
+
+
+@st.cache_data
+def _signoffs() -> MockSignoffs:
+    return load_signoffs(DATA)
 
 
 def _status(item: StoredSubmission) -> str:
@@ -191,6 +196,33 @@ def _audit_box(item: StoredSubmission) -> None:
         st.link_button("Open this trace in Langfuse", link)
 
 
+SIGNOFF_LOOK = {"sent": ("blue", "send", "Request sent"), "waiting": ("orange", "hourglass_top", "Waiting"), "approved": ("green", "check_circle", "Approved")}
+
+
+def _signoffs_box(item: StoredSubmission) -> None:
+    """MOCK-UP: the requests a tool would send to other teams (IT, security, hosting, policy owners) before it can go live, and why. Scripted; nothing is sent."""
+    data = _signoffs()
+    entry = data.of(item.manifest.name)
+    if not entry:
+        return
+    done = sum(r.status == "approved" for r in entry.requests)
+    st.markdown("##### Sign-offs from other teams")
+    st.caption(":gray-badge[Mock-up] A scripted example: no request is really sent, and the gate's own decision does not depend on it.")
+    st.markdown(f"**{entry.headline}**")
+    st.progress(done / len(entry.requests), text=f"{done} of {len(entry.requests)} approved")
+    for r in entry.requests:
+        colour, icon, label = SIGNOFF_LOOK[r.status]
+        desk = data.desks[r.desk]
+        with st.container(border=True):
+            who, state = st.columns([3, 2], vertical_alignment="center")
+            who.markdown(f"**{desk.label}**" + (f" · {r.person}" if r.person else ""))
+            state.markdown(f":{colour}-badge[:material/{icon}: {label}] {r.when}")
+            st.markdown(f"**Why they are asked:** {r.because}")
+            st.markdown(f"**What the AI audit found:** {r.ai}")
+    with st.expander("Who can be asked to sign off"):
+        st.markdown("\n".join(f"- **{d.label}**: {d.covers}" for d in data.desks.values()))
+
+
 def _evidence(item: StoredSubmission, mock: MockActivity, key: str, links: bool = True, service=None, who: str | None = None) -> None:
     m, d = item.manifest, item.decision
     if not (service and who and item.status == "approved" and _heading_with_value(item, service, who, key, mock)):
@@ -199,6 +231,7 @@ def _evidence(item: StoredSubmission, mock: MockActivity, key: str, links: bool 
     st.markdown(f"{headline} · {m.type} · v{m.version} · owner {m.owner} ({m.team})")
     st.write(f"**Use case:** {m.purpose}")
     st.markdown(f"**Regions:** {_regions(item)}")
+    _signoffs_box(item)
     left, right = st.columns([3, 2])
     with left:
         st.markdown("##### Checks")

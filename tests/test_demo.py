@@ -136,9 +136,9 @@ def press(at, label_start):
     next(b for b in at.button if b.label.startswith(label_start)).click().run()
 
 
-def test_priya_uploads_her_good_tools_and_they_appear_under_her_name(demo_db, monkeypatch):
-    for package, name, summary in [("1-good-skill-priya", "month-end-close-checklist", "Tier 0"), ("2-good-workflow-priya", "accrual-push-with-approval", "Tier 2")]:
-        at = upload_app(monkeypatch, package, "priya.n")
+def test_priya_and_omar_upload_their_good_tools_and_they_appear_under_their_names(demo_db, monkeypatch):
+    for package, name, summary, who in [("1-good-skill-priya", "month-end-close-checklist", "Tier 0", "priya.n"), ("2-good-workflow-omar", "accrual-push-with-approval", "Tier 2", "omar.k")]:
+        at = upload_app(monkeypatch, package, who)
         press(at, "2. Submit")
         assert not at.exception
         assert any(summary in m.value and "approvable in" in m.value for m in at.markdown), f"{name} result not shown"
@@ -266,3 +266,22 @@ def test_the_heading_of_a_live_tool_carries_time_saved_worth_and_likes(demo_db):
     line = " ".join(m.value for m in at.markdown)
     assert "h saved]" in line and "so far]" in line and "800 h saved" in line and "CHF 48,000 so far" in line  # 0.5 h x 40 people x 40 weeks, as claimed: on the heading line, with no claim wording
     assert not any("claim" in m.value.lower() for m in at.markdown if "so far]" in m.value or "h saved]" in m.value)
+
+
+def test_omar_uploads_the_workflow_and_sees_who_was_asked_and_why(demo_db, monkeypatch):
+    at = upload_app(monkeypatch, "2-good-workflow-omar", "omar.k")
+    press(at, "2. Submit")
+    body = " ".join(m.value for m in at.markdown)
+    assert not at.exception and "Sign-offs from other teams" in body and "Sent to 3 people" in body
+    for desk in ("IT Security", "IT Platform", "Finance Controller"):
+        assert f"**{desk}**" in body
+    assert body.count("Request sent") == 3 and "oracle-erp-write" in body and "FIN-01" in body  # asked because of the ERP write and the finance policy
+    assert any("Mock-up" in c.value for c in at.caption)  # and it says plainly that nothing is really sent
+
+
+def test_a_tool_waiting_for_sign_off_shows_who_it_waits_for_and_the_ai_reason(demo_db):
+    at = AppTest.from_file(UI, default_timeout=60).run()  # priya.n: gl-extract-cleaner is hers, and in review
+    pick = at.selectbox(key="pick-mine")
+    pick.select_index(next(n for n, o in enumerate(pick.options) if o.startswith("gl-extract-cleaner"))).run()
+    body = " ".join(m.value for m in at.markdown)
+    assert "maria.s" in body and "Waiting" in body and "AI comparison: same job" in body

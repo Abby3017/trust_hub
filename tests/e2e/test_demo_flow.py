@@ -110,11 +110,10 @@ def test_priya_uploads_a_good_skill_and_the_page_refreshes(page):
 def test_two_uploads_in_a_row_do_not_mix_their_files(page):
     upload(page, "1-good-skill-priya")
     submit(page)
-    upload(page, "2-good-workflow-priya")
-    page.get_by_text("accrual-push-with-approval").first.wait_for()
+    upload(page, "5-bad-typescript-priya")
+    page.get_by_text("journal-auto-poster").first.wait_for()  # the second tool's own name, not the first one's
     submit(page)
-    assert "Tier 2 (approvable in: UK, EU)" in page.inner_text("body")
-    assert page.get_by_test_id("stFileUploaderFile").count() == 0
+    assert "journal-auto-poster" in page.inner_text("body") and page.get_by_test_id("stFileUploaderFile").count() == 0
 
 
 def test_david_uploads_the_bad_python_tool_and_sees_where_the_law_fails(page):
@@ -262,3 +261,13 @@ def test_a_colleague_likes_a_tool_and_everyone_sees_the_short_value(page):
     page.get_by_role("tab", name="Value").click()
     page.get_by_text("Likes from colleagues").first.wait_for(timeout=10000)
     assert tile(page, "Likes from colleagues") == "17"  # 16 scripted + the one just given
+
+
+def test_omar_uploads_the_workflow_and_sees_the_sign_off_requests_that_were_sent(page):
+    pick_person(page, "omar.k")
+    upload(page, "2-good-workflow-omar")
+    submit(page)
+    page.get_by_text("Sign-offs from other teams").locator("visible=true").first.wait_for(timeout=10000)
+    shot(page, "13-omar-signoffs")
+    body = page.inner_text("body")
+    assert "Sent to 3 people" in body and "IT Security" in body and "Finance Controller" in body and "Mock-up" in body

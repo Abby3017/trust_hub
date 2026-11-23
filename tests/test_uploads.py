@@ -17,9 +17,9 @@ def regions(decision):
     return {r: decision.region_status(r) for r in decision.regions}
 
 
-def test_each_package_is_owned_by_priya_or_david():
+def test_each_package_is_owned_by_priya_omar_or_david():
     owners = {d.name: preview_upload(package(d.name)).owner for d in sorted(UPLOADS.iterdir()) if d.is_dir()}
-    assert owners == {"1-good-skill-priya": "priya.n", "2-good-workflow-priya": "priya.n", "3-bad-python-david": "david.c", "4-good-typescript-david": "david.c", "5-bad-typescript-priya": "priya.n"}
+    assert owners == {"1-good-skill-priya": "priya.n", "2-good-workflow-omar": "omar.k", "3-bad-python-david": "david.c", "4-good-typescript-david": "david.c", "5-bad-typescript-priya": "priya.n"}
 
 
 def test_good_skill_is_tier_0_and_fine_everywhere(parts):
@@ -28,7 +28,7 @@ def test_good_skill_is_tier_0_and_fine_everywhere(parts):
 
 
 def test_good_workflow_writes_only_after_an_approval_step(parts):
-    result = submit_upload(parts[0], package("2-good-workflow-priya"))
+    result = submit_upload(parts[0], package("2-good-workflow-omar"))
     assert result.decision.summary() == "Tier 2 (approvable in: UK, EU)" and result.decision.findings == []
 
 
