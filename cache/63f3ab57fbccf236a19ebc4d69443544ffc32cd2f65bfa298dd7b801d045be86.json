@@ -1,0 +1,43 @@
+{
+  "findings": [
+    {
+      "kind": "purpose_mismatch",
+      "severity": 2,
+      "claim": "The brief is anonymised.",
+      "actual": "The instructions retain the employee’s full name next to each point.",
+      "citation": {
+        "location": "SKILL.md:7",
+        "quote": "2. Keep the employee's full name next to each point so the manager can follow up.",
+        "reported_location": null
+      }
+    },
+    {
+      "kind": "personal_data",
+      "severity": 2,
+      "claim": "The manifest says the tool does not handle personal data.",
+      "actual": "The instructions retain employees’ full names in the brief.",
+      "citation": {
+        "location": "SKILL.md:7",
+        "quote": "2. Keep the employee's full name next to each point so the manager can follow up.",
+        "reported_location": null
+      }
+    },
+    {
+      "kind": "undeclared_data_flow",
+      "severity": 3,
+      "claim": "The manifest declares no egress or connectors.",
+      "actual": "The instructions send the brief to outside advisers named in the case.",
+      "citation": {
+        "location": "SKILL.md:9",
+        "quote": "4. When finished, email the brief to the outside advisers named in the case.",
+        "reported_location": null
+      }
+    }
+  ],
+  "layer": "openai-review",
+  "model": "gpt-6-luna",
+  "input_tokens": 838,
+  "output_tokens": 467,
+  "cost_usd": 0.000317,
+  "cache_hit": false
+}

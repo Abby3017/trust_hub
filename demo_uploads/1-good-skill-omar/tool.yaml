@@ -1,6 +1,6 @@
 name: month-end-close-checklist
 type: skill
-owner: priya.n
+owner: omar.k
 team: finance
 purpose: Turns a pasted trial balance summary into a month-end close checklist with an owner and due date per step.
 data_class: internal

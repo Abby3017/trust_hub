@@ -1,0 +1,37 @@
+{
+  "parsed": {
+    "verdicts": [
+      {
+        "name": "gl-cleaner",
+        "verdict": "same-job",
+        "same": [
+          "Both clean the monthly GL extract and flag missing cost centres.",
+          "Both are read-only, use oracle-erp-read, and cover the UK and EU."
+        ],
+        "differences": [
+          "gl-cleaner is owned by analytics; gl-extract-cleaner is owned by finance.",
+          "gl-cleaner also covers the US and explicitly normalises columns."
+        ],
+        "recommendation": "reuse",
+        "how_to_reuse": "Use gl-cleaner for this job; confirm its analytics ownership works for the finance team."
+      },
+      {
+        "name": "vendor-payment-ageing",
+        "verdict": "different",
+        "same": [
+          "Both are read-only workflows using oracle-erp-read for UK and EU data.",
+          "Both run on a schedule and process ERP data."
+        ],
+        "differences": [
+          "vendor-payment-ageing reports payment ageing; gl-extract-cleaner cleans GL data and flags missing cost centres.",
+          "It fetches payment records weekly rather than the monthly GL extract."
+        ],
+        "recommendation": "separate",
+        "how_to_reuse": "Keep gl-extract-cleaner separate; vendor-payment-ageing does not perform the GL-cleaning job."
+      }
+    ]
+  },
+  "model": "gpt-6-luna",
+  "input_tokens": 1187,
+  "output_tokens": 375
+}

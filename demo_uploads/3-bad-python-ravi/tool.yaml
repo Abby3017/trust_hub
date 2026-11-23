@@ -2,7 +2,7 @@ name: staff-cost-exporter
 type: code
 language: python
 entrypoint: main.py
-owner: david.c
+owner: ravi.p
 team: project-controls
 purpose: Exports project staff costs to a spreadsheet for the project manager. Read-only.
 data_class: internal

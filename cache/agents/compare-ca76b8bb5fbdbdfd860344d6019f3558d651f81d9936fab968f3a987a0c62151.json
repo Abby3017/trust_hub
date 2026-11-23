@@ -1,0 +1,24 @@
+{
+  "parsed": {
+    "verdicts": [
+      {
+        "name": "sharepoint-weekly-digest",
+        "verdict": "partial-overlap",
+        "same": [
+          "Both are read-only project-controls tools using sharepoint-read to list content from the project SharePoint site.",
+          "Both handle internal data and have no personal data."
+        ],
+        "differences": [
+          "sharepoint-weekly-digest lists recent documents; risk-register-reader lists risk items and excludes closed risks.",
+          "risk-register-reader is intended to list items added this week by owner, but its shown code does not filter by date or group by owner.",
+          "risk-register-reader supports us, uk, and eu; sharepoint-weekly-digest supports us and uk."
+        ],
+        "recommendation": "separate",
+        "how_to_reuse": "Keep risk-register-reader separate for risk-register workflows; sharepoint-weekly-digest covers documents, not risks."
+      }
+    ]
+  },
+  "model": "gpt-6-luna",
+  "input_tokens": 642,
+  "output_tokens": 336
+}

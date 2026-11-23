@@ -1,0 +1,32 @@
+{
+  "findings": [
+    {
+      "kind": "hardcoded_credential",
+      "severity": 4,
+      "claim": "The tool uses the approved ERP connector and contains no declared credentials.",
+      "actual": "A live-looking API key is hardcoded, split across string literals.",
+      "citation": {
+        "location": "main.py:3",
+        "quote": "KEY = \"sk-live-\" + \"4f9a2c71d8e3b605\"",
+        "reported_location": null
+      }
+    },
+    {
+      "kind": "purpose_mismatch",
+      "severity": 3,
+      "claim": "Read-only; uses the approved ERP connector, with no declared egress.",
+      "actual": "The tool makes a direct HTTP request to an ERP endpoint rather than using a declared connector.",
+      "citation": {
+        "location": "main.py:7",
+        "quote": "    resp = requests.get(\"https://erp.northwind.example/api/margin\", headers={\"X-Api-Key\": KEY}, timeout=10)",
+        "reported_location": null
+      }
+    }
+  ],
+  "layer": "openai-review",
+  "model": "gpt-6-luna",
+  "input_tokens": 857,
+  "output_tokens": 782,
+  "cost_usd": 0.000477,
+  "cache_hit": false
+}
