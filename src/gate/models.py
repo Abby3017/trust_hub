@@ -16,7 +16,7 @@ class Tier(IntEnum):
 
 
 class Severity(IntEnum):
-    """SonarQube's scale. Findings at or above BLOCKS_AT stop a tool; the rest are for the reviewer to weigh."""
+    """Findings at or above BLOCKS_AT stop a tool; the rest are for the reviewer to weigh."""
 
     INFO = 0
     LOW = 1
