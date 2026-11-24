@@ -198,7 +198,7 @@ def test_a_check_records_the_declared_claim_and_a_tool_without_one_records_nothi
 
 
 def test_the_upload_tab_previews_the_yearly_saving_and_submits_the_claim(demo_db, monkeypatch):
-    at = upload_app(monkeypatch, "1-good-skill-priya", "priya.n")
+    at = upload_app(monkeypatch, "1-good-skill-omar", "omar.k")
     assert any("No saving declared" in c.value for c in at.caption)
     at.number_input(key=next(n.key for n in at.number_input if n.key.startswith("value-hours-"))).set_value(3.0).run()
     at.number_input(key=next(n.key for n in at.number_input if n.key.startswith("value-users-"))).set_value(5).run()

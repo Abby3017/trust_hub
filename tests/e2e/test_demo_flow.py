@@ -92,9 +92,10 @@ def submit(page: Page) -> None:
     page.wait_for_timeout(1000)
 
 
-def test_priya_uploads_a_good_skill_and_the_page_refreshes(page):
+def test_omar_uploads_a_good_skill_and_the_page_refreshes(page):
+    pick_person(page, "omar.k (finance)")
     assert tile(page, "Tools I built") == "2"
-    upload(page, "1-good-skill-priya")
+    upload(page, "1-good-skill-omar")
     shot(page, "1-preview")
     submit(page)
     shot(page, "2-good-skill-result")
@@ -108,17 +109,19 @@ def test_priya_uploads_a_good_skill_and_the_page_refreshes(page):
 
 
 def test_two_uploads_in_a_row_do_not_mix_their_files(page):
-    upload(page, "1-good-skill-priya")
+    pick_person(page, "omar.k (finance)")
+    upload(page, "1-good-skill-omar")
     submit(page)
-    upload(page, "5-bad-typescript-priya")
-    page.get_by_text("journal-auto-poster").first.wait_for()  # the second tool's own name, not the first one's
+    upload(page, "2-good-workflow-omar")
+    page.get_by_text("accrual-push-with-approval").first.wait_for()  # the second tool's own name, not the first one's
     submit(page)
-    assert "journal-auto-poster" in page.inner_text("body") and page.get_by_test_id("stFileUploaderFile").count() == 0
+    assert "Tier 2 (approvable in: UK, EU)" in page.inner_text("body")
+    assert page.get_by_test_id("stFileUploaderFile").count() == 0
 
 
-def test_david_uploads_the_bad_python_tool_and_sees_where_the_law_fails(page):
-    pick_person(page, "david.c (project-controls)")
-    upload(page, "3-bad-python-david")
+def test_ravi_uploads_the_bad_python_tool_and_sees_where_the_law_fails(page):
+    pick_person(page, "ravi.p (project-controls)")
+    upload(page, "3-bad-python-ravi")
     submit(page)
     shot(page, "3-bad-python-result")
     body = page.inner_text("body")
@@ -149,7 +152,8 @@ def test_priyas_bad_tool_passes_security_but_the_policy_check_catches_it(page):
 
 
 def test_a_builder_declares_what_the_tool_saves_and_the_manager_sees_the_value(page):
-    upload(page, "1-good-skill-priya")
+    pick_person(page, "omar.k (finance)")
+    upload(page, "1-good-skill-omar")
     page.get_by_label("Hours saved per week, per person").fill("3")
     page.get_by_label("Hours saved per week, per person").press("Enter")
     page.get_by_label("People using it").fill("5")
@@ -211,8 +215,8 @@ def test_checking_first_links_to_the_similar_tool(page):
 
 
 def test_a_tool_can_only_be_uploaded_by_its_owner(page):
-    upload(page, "3-bad-python-david")  # priya.n is selected
-    assert "names david.c as the owner" in page.inner_text("body")
+    upload(page, "3-bad-python-ravi")  # priya.n is selected
+    assert "names ravi.p as the owner" in page.inner_text("body")
     assert page.get_by_role("button", name="2. Submit to the gate").count() == 0
 
 

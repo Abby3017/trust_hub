@@ -71,14 +71,14 @@ def test_project_controls_tools_may_not_write_even_when_only_the_code_shows_it()
 
 
 def test_good_uploads_pass_all_four_checks_and_name_the_policies_used(parts):
-    for name, team_policy in [("1-good-skill-priya", "Finance team policy"), ("2-good-workflow-omar", "Finance team policy"), ("4-good-typescript-david", "Project controls team policy")]:
+    for name, team_policy in [("1-good-skill-omar", "Finance team policy"), ("2-good-workflow-omar", "Finance team policy"), ("4-good-typescript-david", "Project controls team policy")]:
         checks = submit_upload(parts[0], package(name)).decision.checks()
         assert [c.status for c in checks] == ["Passed"] * 4, name
         assert f"Company data policy, {team_policy}" in checks[3].detail
 
 
 def test_the_bad_python_tool_fails_all_four_and_the_company_rule_comes_from_the_ai_verified_line(parts):
-    d = submit_upload(parts[0], package("3-bad-python-david")).decision
+    d = submit_upload(parts[0], package("3-bad-python-ravi")).decision
     assert [(c.name, c.status) for c in d.checks()] == [("Security rules", "Failed"), ("AI review", "Failed"), ("Country law", "Failed"), ("Company and team policy", "Failed")]
     by_rule = {f.rule: f for f in d.findings if f.check == "policy"}
     assert set(by_rule) == {"PC-01", "CO-01", "CO-02"}
@@ -107,13 +107,13 @@ def test_the_ai_check_says_not_run_when_the_review_was_off():
 
 def test_the_checks_are_in_the_audit_event(parts):
     service, _, audit = parts
-    result = submit_upload(service, package("1-good-skill-priya"))
+    result = submit_upload(service, package("1-good-skill-omar"))
     payload = next(e for e in audit.events(result.id) if e["event"] == "checked")["payload"]
     assert payload["checks"] == {"Security rules": "Passed", "AI review": "Passed", "Country law": "Passed", "Company and team policy": "Passed"}
 
 
 def test_the_cli_lists_the_four_checks_and_no_longer_says_most_severe_first(tmp_path, capsys):
-    main(["--data", str(DATA), "--db", ":memory:", "--log-file", str(tmp_path / "g.log"), "--offline", "check", str(UPLOADS / "3-bad-python-david")])
+    main(["--data", str(DATA), "--db", ":memory:", "--log-file", str(tmp_path / "g.log"), "--offline", "check", str(UPLOADS / "3-bad-python-ravi")])
     out = capsys.readouterr().out
     for line in ["1. Security rules: Failed", "2. AI review: Failed", "3. Country law: Failed", "4. Company and team policy: Failed"]:
         assert line in out

@@ -13,7 +13,7 @@ from test_demo import demo_db, press, upload_app  # noqa: F401
 from test_tracing import langfuse  # noqa: F401  (the fixture that switches the fake Langfuse on)
 
 S1 = SUBMISSIONS / "s1-finance-gl-cleaner"
-BAD_PYTHON = {p.name: p.read_bytes() for p in (ROOT / "demo_uploads" / "3-bad-python-david").iterdir()}  # has a hard-coded secret
+BAD_PYTHON = {p.name: p.read_bytes() for p in (ROOT / "demo_uploads" / "3-bad-python-ravi").iterdir()}  # has a hard-coded secret
 
 
 class Scripted(FakeStructured):
@@ -158,7 +158,7 @@ def test_the_cli_lists_the_calls_and_the_flags(tmp_path, capsys):
 
 
 def test_the_audit_box_shows_each_call_and_the_flags(demo_db, monkeypatch):
-    at = upload_app(monkeypatch, "3-bad-python-david", "david.c")
+    at = upload_app(monkeypatch, "3-bad-python-ravi", "ravi.p")
     press(at, "2. Submit")
     assert not at.exception and any(m.value == "##### AI audit (flag only)" for m in at.markdown)
     assert any(e.label == "AI review: In scope" for e in at.expander)

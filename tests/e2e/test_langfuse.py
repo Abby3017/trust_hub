@@ -56,7 +56,7 @@ def _observations_since(start: str) -> list[dict]:
 def test_an_upload_appears_in_langfuse_with_its_steps_the_managers_scores_and_no_errors(langfuse_up, tmp_path):
     start = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
     db = tmp_path / "live.db"
-    out = gate(db, "check", "demo_uploads/3-bad-python-david")
+    out = gate(db, "check", "demo_uploads/3-bad-python-ravi")
     sid = next(line.split()[-1] for line in out.splitlines() if line.startswith("Submission id"))
     gate(db, "severity", sid, "F4", "low", "--by", "david.manager", "--reason", "approved partner site")
     gate(db, "review", sid, "rejected", "--by", "david.manager", "--comment", "remove the secret first")

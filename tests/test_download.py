@@ -41,9 +41,9 @@ def test_every_sample_tool_can_be_downloaded(parts):
 
 def test_failed_checks_say_which_of_the_four_failed(parts):
     service = parts[0]
-    bad_python = submit_upload(service, {p.name: p.read_bytes() for p in (ROOT / "demo_uploads" / "3-bad-python-david").iterdir()})
+    bad_python = submit_upload(service, {p.name: p.read_bytes() for p in (ROOT / "demo_uploads" / "3-bad-python-ravi").iterdir()})
     priya_bad = submit_upload(service, {p.name: p.read_bytes() for p in (ROOT / "demo_uploads" / "5-bad-typescript-priya").iterdir()})
-    good = submit_upload(service, {p.name: p.read_bytes() for p in (ROOT / "demo_uploads" / "1-good-skill-priya").iterdir()})
+    good = submit_upload(service, {p.name: p.read_bytes() for p in (ROOT / "demo_uploads" / "1-good-skill-omar").iterdir()})
     assert failed_checks(bad_python.decision) == "Security rules, AI review, Country law, Company and team policy"
     assert failed_checks(priya_bad.decision) == "Company and team policy"
     assert failed_checks(good.decision) == "none"

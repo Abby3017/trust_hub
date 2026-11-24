@@ -137,7 +137,7 @@ def press(at, label_start):
 
 
 def test_priya_and_omar_upload_their_good_tools_and_they_appear_under_their_names(demo_db, monkeypatch):
-    for package, name, summary, who in [("1-good-skill-priya", "month-end-close-checklist", "Tier 0", "priya.n"), ("2-good-workflow-omar", "accrual-push-with-approval", "Tier 2", "omar.k")]:
+    for package, name, summary, who in [("1-good-skill-omar", "month-end-close-checklist", "Tier 0", "omar.k"), ("2-good-workflow-omar", "accrual-push-with-approval", "Tier 2", "omar.k")]:
         at = upload_app(monkeypatch, package, who)
         press(at, "2. Submit")
         assert not at.exception
@@ -146,7 +146,7 @@ def test_priya_and_omar_upload_their_good_tools_and_they_appear_under_their_name
 
 
 def test_david_uploads_the_bad_python_tool_and_sees_where_the_law_fails(demo_db, monkeypatch):
-    at = upload_app(monkeypatch, "3-bad-python-david", "david.c")
+    at = upload_app(monkeypatch, "3-bad-python-ravi", "ravi.p")
     press(at, "2. Submit")
     assert not at.exception and statuses(demo_db)["staff-cost-exporter"] == "Blocked"
     text = " ".join(m.value for m in at.markdown)
@@ -162,8 +162,8 @@ def test_david_uploads_the_good_typescript_tool(demo_db, monkeypatch):
 
 
 def test_a_tool_can_only_be_uploaded_by_its_owner(demo_db, monkeypatch):
-    at = upload_app(monkeypatch, "3-bad-python-david", "priya.n")
-    assert any("names david.c as the owner" in e.value for e in at.error)
+    at = upload_app(monkeypatch, "3-bad-python-ravi", "priya.n")
+    assert any("names ravi.p as the owner" in e.value for e in at.error)
     assert not [b for b in at.button if b.label.startswith("2. Submit")]
     assert "staff-cost-exporter" not in statuses(demo_db)
 
@@ -213,7 +213,7 @@ def test_the_fix_box_appears_on_a_blocked_tool_and_the_button_shows_the_guidance
 
 
 def test_a_clean_tool_has_no_fix_box(demo_db, monkeypatch):
-    at = upload_app(monkeypatch, "1-good-skill-priya", "priya.n")
+    at = upload_app(monkeypatch, "1-good-skill-omar", "omar.k")
     press(at, "2. Submit")
     assert not at.exception and not any(m.value == "##### How to fix (AI)" for m in at.markdown)
 
