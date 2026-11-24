@@ -19,6 +19,7 @@ from gate.policy import load_policy
 from gate.regions import load_packs
 from gate.rules import DEFAULT_RULES
 from gate.service import GateService
+from gate.tools.toolbox import toolbox_factory
 from gate.team_policy import load_policies
 from gate.similarity import SimilarityFinder
 from gate.store import SubmissionStore
@@ -31,7 +32,7 @@ def build_service(data_dir: Path, db_path: str, ai_review: bool = True, reviewer
     conn = connect(db_path)
     store, audit = SubmissionStore(conn), AuditLog(conn)
     pipeline = AnalysisPipeline([MockSecretScanner(), MockCodeScanner(policy), WorkflowWalker(policy), SkillScanner(policy)])
-    ai = AiReview(reviewer or MockAiReviewer.from_file(data_dir / "mock_ai_review.json")) if ai_review else None
+    ai = AiReview(reviewer or MockAiReviewer.from_file(data_dir / "mock_ai_review.json"), toolbox_factory(data_dir)) if ai_review else None
     suite = None
     if agents:  # the advisory AI agents: offline (cache, else mock) unless a live runner is passed in
         log = AgentLog(conn)

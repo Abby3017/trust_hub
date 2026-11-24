@@ -37,7 +37,7 @@ def test_bad_python_is_blocked_and_fails_the_law_for_what_its_code_really_does(p
     result = submit_upload(service, package("3-bad-python-ravi"))
     d = result.decision
     assert d.tier.label == "Blocked" and d.block_reason
-    assert {f.rule for f in d.findings if f.region is None} == {"secret", "egress-allowlist", "undeclared-write", "undeclared-egress", "ai-personal-data", "PC-01", "CO-01", "CO-02"}
+    assert {f.rule for f in d.findings if f.region is None} == {"secret", "egress-allowlist", "undeclared-write", "undeclared-egress", "ai-personal-data", "ai-purpose-mismatch", "PC-01", "CO-01", "CO-02"}
     assert regions(d) == {"us": "ok", "uk": "blocked", "eu": "blocked"}  # hidden personal data: the declaration said none
     eu01 = next(f for f in d.findings if f.rule == "EU-01")
     assert eu01.triggered_by == "AI-verified code fact @ main.py:7" and eu01.law.ref == "GDPR Art. 44-46"

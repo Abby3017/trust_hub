@@ -77,6 +77,8 @@ def _finding(f: Finding) -> None:
         st.caption(f"Changed from {f.default_severity.label} by a reviewer")
     if f.triggered_by:
         st.caption(f"Triggered by {f.triggered_by}")
+    if f.proven_by:
+        st.caption(f"Checked with the tools: {', '.join(f.proven_by)}")
     if f.policy:
         with st.expander(f"Which policy, and what it requires: {f.policy.source}"):
             st.markdown(f"**Policy:** {f.policy.pack} ({f.policy.scope}) · owner {f.policy.owner}\n\n**It requires:** {f.policy.requirement}\n\nversion {f.policy.version}, {f.policy.status} (not yet signed off by its owner)" if f.policy.status == "draft" else f"**Policy:** {f.policy.pack} ({f.policy.scope}) · owner {f.policy.owner}\n\n**It requires:** {f.policy.requirement}")
@@ -188,6 +190,11 @@ def _audit_box(item: StoredSubmission) -> None:
         how = "offline (no AI call)" if c.source == "mock" else f"{c.model}, {c.source}"
         with st.expander(f"{AGENT_TEXT[c.agent]}: {AUDIT_TEXT[verdict.status] if verdict else 'Not audited'}", expanded=bool(verdict and verdict.status != "in-scope")):
             st.markdown(f"{status} {how} · prompt {c.prompt_version} · {c.input_tokens} tokens")
+            if tools := (c.output or {}).get("tool_calls"):
+                st.markdown("**Tools the AI used** (read-only; each result can be re-run to prove it)" if c.source != "mock" else "**Tools the AI used** (scripted for the mock reviewer; each result is real and can be re-run)")
+                for t in tools:
+                    args = ", ".join(f"{k}={v}" for k, v in t["args"].items() if v is not None)
+                    st.markdown(f"- `{t['name']}({args})` → {t['output'].get('summary', '')}")
             if verdict:
                 for issue in verdict.issues:
                     st.markdown(f":red[**Flagged:**] {issue}")

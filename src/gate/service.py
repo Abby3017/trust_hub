@@ -12,7 +12,7 @@ from gate.agents.suite import AgentSuite
 from gate.ai_review import AiReview
 from gate.audit import AuditLog
 from gate.errors import GateError, ReviewError
-from gate.llm_review import PROMPT_VERSION, build_messages
+from gate.llm_review import PROMPT_VERSION, TOOLS_PROMPT_VERSION, build_messages
 from gate.intake import load_submission
 from gate.likes import LikeStore
 from gate.models import Decision, Finding, LayerStat, Manifest, Severity, SimilarTool, SimilarVerdict, Submission
@@ -33,6 +33,8 @@ class AiSummary(BaseModel):
     verified: int
     dropped: int  # findings whose quote is not in the tool
     corrected: int = 0  # verified findings whose line number was corrected from the quote
+    unproven: int = 0  # findings dropped because the tool call they cite was never made or does not reproduce
+    tools: int = 0  # tool calls the reviewer made (mock reviewer: the calls its canned findings cite)
     layer: str = ""  # which reviewer answered
     cached: bool = False
     tokens: int = 0
@@ -123,12 +125,12 @@ class GateService:
                 live = not review.layer.startswith("mock")
                 self._agents.log.record(
                     AgentCall(
-                        submission_id=sid, agent="review", model=review.model or review.layer, prompt_version=PROMPT_VERSION, source=("cache" if review.cached else "live") if live else "mock",
-                        input=build_messages(sub) if live else None, output={"findings": [f.model_dump(mode="json") for f in review.raw]}, input_tokens=review.tokens, cost_usd=review.cost_usd,
+                        submission_id=sid, agent="review", model=review.model or review.layer, prompt_version=review.prompt_version or PROMPT_VERSION, source=("cache" if review.cached else "live") if live else "mock",
+                        input=build_messages(sub, tools=review.prompt_version == TOOLS_PROMPT_VERSION) if live else None, output={"findings": [f.model_dump(mode="json") for f in review.raw], "tool_calls": [c.model_dump(mode="json") for c in review.tool_calls]}, input_tokens=review.tokens, cost_usd=review.cost_usd,
                         trace_id=review.trace_id, observation_id=review.observation_id,
                     )
                 )
-            ai = AiSummary(verified=len(verified), dropped=len(review.dropped), corrected=review.corrected, layer=review.layer, cached=review.cached, tokens=review.tokens, cost_usd=review.cost_usd)
+            ai = AiSummary(verified=len(verified), dropped=len(review.dropped), unproven=len(review.unproven), tools=len(review.tool_calls), corrected=review.corrected, layer=review.layer, cached=review.cached, tokens=review.tokens, cost_usd=review.cost_usd)
         overrides = overrides_from(verified)  # facts the tool's own code contradicts, already citation-checked
         for override in overrides:
             self._audit.record(sid, "fact_overridden", {"tool": m.name, "field": override.field, "location": override.location, "rule": override.rule})

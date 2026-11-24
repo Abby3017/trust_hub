@@ -1,4 +1,5 @@
 import argparse
+import json
 from datetime import datetime
 from pathlib import Path
 
@@ -10,7 +11,7 @@ from gate.agents.runner import make_runner
 from gate.errors import GateError
 from gate.eval import run_eval
 from gate import tracing
-from gate.llm_review import PROMPT_NAME, PROMPT_VERSION, SYSTEM_PROMPT, make_reviewer, review_label
+from gate.llm_review import PROMPT_NAME, PROMPT_VERSION, SYSTEM_PROMPT, TOOLS_NOTE, TOOLS_PROMPT_VERSION, make_reviewer, review_label
 from gate.models import Decision, Finding, Manifest, Severity, SimilarTool, SimilarVerdict
 from gate.observability import configure
 from gate.regions import load_packs, verify_sources
@@ -86,7 +87,7 @@ def _print_value(report, csv_path: str | None, per_month: int | None) -> None:
 def prompts_to_sync() -> list[tuple[str, str, str]]:
     from gate.agents import advise, compare, judge
 
-    return [(PROMPT_NAME, SYSTEM_PROMPT, PROMPT_VERSION)] + [(m.SPEC.prompt_name, m.SPEC.system, m.SPEC.version) for m in (compare, advise, judge)]
+    return [(PROMPT_NAME, SYSTEM_PROMPT, PROMPT_VERSION), (PROMPT_NAME, SYSTEM_PROMPT + TOOLS_NOTE, TOOLS_PROMPT_VERSION)] + [(m.SPEC.prompt_name, m.SPEC.system, m.SPEC.version) for m in (compare, advise, judge)]
 
 
 def _print_agents(name: str, calls) -> None:
@@ -95,6 +96,8 @@ def _print_agents(name: str, calls) -> None:
         how = "offline, no AI call" if c.source == "mock" else f"{c.model}, {c.source}"
         status = c.audit.status.upper() if c.audit else "the auditor itself, not audited" if c.agent == "audit" else "NOT AUDITED"
         print(f"  - {c.agent} ({how}; prompt {c.prompt_version}; {c.input_tokens} tokens): {status}")
+        for t in (c.output or {}).get("tool_calls", []):
+            print(f"      tool {t['name']}({json.dumps(t['args'])}): {t['output'].get('summary', '')}")
         if c.audit:
             for issue in c.audit.issues:
                 print(f"      FLAGGED: {issue}")
@@ -145,7 +148,7 @@ def _print_check(result: CheckResult) -> None:
     _print_decision(result.manifest, result.decision)
     if result.ai:
         cached = ", from cache" if result.ai.cached else ""
-        print(f"AI review ({result.ai.layer}{cached}): {result.ai.verified} verified finding(s)" + (f" ({result.ai.corrected} with the line corrected from the quote)" if result.ai.corrected else "") + f", {result.ai.dropped} dropped (quote not in the tool)")
+        print(f"AI review ({result.ai.layer}{cached}): {result.ai.verified} verified finding(s)" + (f" ({result.ai.corrected} with the line corrected from the quote)" if result.ai.corrected else "") + f", {result.ai.dropped} dropped (quote not in the tool)" + (f", {result.ai.unproven} dropped (tool evidence not proven)" if result.ai.unproven else "") + (f", {result.ai.tools} tool call(s)" if result.ai.tools else ""))
     print("Layers: " + ", ".join(f"{s.layer} {s.duration_ms}ms" for s in result.layers))
     print(f"Submission id: {result.id}")
 

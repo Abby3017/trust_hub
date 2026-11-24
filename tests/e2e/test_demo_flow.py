@@ -138,6 +138,17 @@ def test_ravi_uploads_the_bad_python_tool_and_sees_where_the_law_fails(page):
     page.wait_for_timeout(500)
     shot(page, "4-law-expanded")
     assert "Chapter V" in page.inner_text("body")
+    # the AI checked its claims with tools: the findings say which tool proved them, and the audit box lists the calls and what came back
+    assert "Checked with the tools: declared_vs_used, lookup_rule" in body and "Checked with the tools: tables_touched" in body  # shown under the two AI findings
+    visible(page, "AI review: In scope").first.click()
+    visible(page, "Tools the AI used").first.wait_for(timeout=10000)
+    page.wait_for_timeout(600)
+    shot(page, "14-ai-tools")
+    tools = page.inner_text("body")
+    assert "declared_vs_used()" in tools and "uses hr-roster-read (main.py:7) but the manifest does not declare it" in tools  # the HR roster the manifest never mentioned
+    assert "tables_touched()" in tools and "reads none; writes project_costs" in tools  # the table the UPDATE changes
+    assert "lookup_rule(id=CO-01)" in tools and "Any tool that handles personal data must be classified confidential or restricted" in tools  # the rule text, not the AI's memory of it
+    assert visible(page, "scripted for the mock reviewer").count() == 1  # and it says plainly that this offline run scripts the AI's tool use
 
 
 def test_priyas_bad_tool_passes_security_but_the_policy_check_catches_it(page):

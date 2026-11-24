@@ -64,7 +64,24 @@
       "citation": {
         "location": "main.py:7",
         "quote": "requests.get(\"https://hr.northwind.example/api/roster\""
-      }
+      },
+      "evidence": [
+        {"tool": "declared_vs_used", "args": "{}"},
+        {"tool": "lookup_rule", "args": "{\"id\": \"CO-01\"}"}
+      ]
+    },
+    {
+      "kind": "purpose_mismatch",
+      "severity": "medium",
+      "claim": "The purpose says the tool is read-only",
+      "actual": "It runs an UPDATE on project_costs to mark the rows exported",
+      "citation": {
+        "location": "main.py:17",
+        "quote": "db.execute(\"UPDATE project_costs SET exported = 1\")"
+      },
+      "evidence": [
+        {"tool": "tables_touched", "args": "{}"}
+      ]
     }
   ]
 }

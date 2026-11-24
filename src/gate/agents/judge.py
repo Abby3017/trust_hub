@@ -89,11 +89,12 @@ def guards_for(call: AgentCall, sub: Submission) -> list[GuardResult]:
     """Cheap, deterministic checks on one AI call. They run before any model is asked."""
     tool_text = "\n".join(sub.files.values())
     sent = _text(call.input) if call.input else ""
-    answer = _text(call.output)
+    answer = _text({k: v for k, v in (call.output or {}).items() if k != "tool_calls"} if isinstance(call.output, dict) else call.output)  # what the model said, not the tool results it was given
+    transcript = _text((call.output or {}).get("tool_calls", [])) if isinstance(call.output, dict) else ""
     talking = [p.pattern for p in INJECTION if p.search(tool_text)]
     secret = any(p.search(sent) for p in SECRET_PATTERNS)
-    known = sent + tool_text
-    links = sorted({u.rstrip(".,;:!?'\"") for u in URL.findall(answer)} - {""})
+    known = sent + tool_text + transcript  # a link a tool handed to the model (the law pages from lookup_rule) is not new
+    links = sorted({u.rstrip(".,;:!?'\"\\") for u in URL.findall(answer)} - {""})
     links = [u for u in links if u not in known]  # a link is new only if it is nowhere in what the model was shown
     guards = [
         _grounded(call, sub),

@@ -169,6 +169,13 @@ class Citation(BaseModel):
     reported_location: str | None = None  # what the model said, when the line had to be corrected
 
 
+class ToolRef(BaseModel):
+    """A tool call a finding leans on. The gate re-runs it to prove the finding."""
+
+    tool: str
+    args: str = "{}"  # the arguments as JSON, as the model sent them
+
+
 class AiFinding(BaseModel):
     """One difference between what the builder claims and what the tool does."""
 
@@ -177,6 +184,7 @@ class AiFinding(BaseModel):
     claim: str
     actual: str
     citation: Citation
+    evidence: list[ToolRef] = Field(default_factory=list)  # tool calls that show it; empty when the quote alone carries the finding
 
 
 class Law(BaseModel):
@@ -221,6 +229,7 @@ class Finding(BaseModel):
     law: Law | None = None
     policy: PolicyRef | None = None
     triggered_by: str | None = None  # set when an AI-verified fact, not the declaration, caused this finding
+    proven_by: list[str] = Field(default_factory=list)  # the tools whose results back an AI finding (each call was re-run and reproduced)
 
     @model_validator(mode="after")
     def _remember_default(self) -> "Finding":
