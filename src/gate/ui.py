@@ -345,7 +345,7 @@ def _team_value(who: str, service, mock: MockActivity) -> None:
 def _upload_tab(who: str, service, store, mock: MockActivity) -> None:
     st.caption("Drag in `tool.yaml` plus your tool's file (SKILL.md, workflow.json, main.py or main.ts). Ready-made examples are in the demo_uploads/ folder. The box clears after each submit, so the next upload starts fresh.")
     round_ = st.session_state.get("upload_round", 0)
-    uploaded = st.file_uploader("Tool files", accept_multiple_files=True, key=f"upload-{round_}")
+    uploaded = st.file_uploader("Tool files", accept_multiple_files=True, key=f"upload-{st.session_state.get('view-gen', 0)}-{round_}")  # a new person gets a new, empty box
     if uploaded:
         _upload_actions(who, service, {f.name: f.getvalue() for f in uploaded}, round_)
     submitted = st.session_state.get("submitted")
@@ -505,15 +505,30 @@ def _team_view(who: str, items: list[StoredSubmission], service, audit, mock: Mo
                 st.rerun()
 
 
+KEEP_ON_SWITCH = ("view-role", "view-person", "view-gen")  # the two pickers themselves, and the counter that gives each view its own upload box
+
+
+def _switch_view(role_changed: bool = False) -> None:
+    """A different person or role is a different view: nothing the last person did on screen (the result of their upload, their comparison, the files in their box, what they had open) is carried over.
+    What they submitted stays in the database, under their name."""
+    generation = st.session_state.get("view-gen", 0) + 1
+    for key in list(st.session_state):
+        if key not in KEEP_ON_SWITCH:
+            del st.session_state[key]
+    if role_changed:
+        st.session_state.pop("view-person", None)  # the list of people is different: start from its first
+    st.session_state["view-gen"] = generation
+
+
 def main() -> None:
-    st.set_page_config(page_title="AI Tool Gate", layout="wide")
+    st.set_page_config(page_title="AI Trust Hub", layout="wide")
     service, store, audit = _backend()
     mock = _mock()
     with st.sidebar:
-        st.title("AI Tool Gate")
-        role = st.radio("View as", ["Builder", "Manager"])
+        st.title("AI Trust Hub")
+        role = st.radio("View as", ["Builder", "Manager"], key="view-role", on_change=_switch_view, args=(True,))
         people = [p for p, info in mock.people.items() if role == "Builder" or info.role == "manager"]
-        who = st.selectbox("Person", people, format_func=lambda p: f"{p} ({mock.people[p].team})")
+        who = st.selectbox("Person", people, format_func=lambda p: f"{p} ({mock.people[p].team})", key="view-person", on_change=_switch_view)
         st.caption(f"Status, findings, law references and duplicate matches are real gate output. Usage and fork numbers are {SAMPLE}.")
         if st.button("Reset demo data"):
             reset_demo(DATA, DB)

@@ -153,7 +153,7 @@ def _print_check(result: CheckResult) -> None:
 
 
 def _parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="gate", description="AI Tool Gate, part 1")
+    p = argparse.ArgumentParser(prog="gate", description="AI Trust Hub, part 1")
     p.add_argument("--data", type=Path, default=Path("data"), help="folder with org.json, connectors.json, policy-packs/")
     p.add_argument("--db", default="gate.db")
     p.add_argument("--log-file", type=Path, default=Path("gate.log"))

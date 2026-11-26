@@ -285,3 +285,27 @@ def test_omar_uploads_the_workflow_and_sees_the_sign_off_requests_that_were_sent
     shot(page, "13-omar-signoffs")
     body = page.inner_text("body")
     assert "Sent to 3 people" in body and "IT Security" in body and "Finance Controller" in body and "Mock-up" in body
+
+
+def test_a_new_person_or_role_starts_a_clean_view_and_the_product_is_called_ai_trust_hub(page):
+    assert page.title() == "AI Trust Hub" and visible(page, "AI Trust Hub").count() == 1 and "Tool Gate" not in page.inner_text("body")
+    pick_person(page, "omar.k (finance)")
+    upload(page, "2-good-workflow-omar")
+    submit(page)
+    assert visible(page, "Result for the tool you just submitted").count() == 1 and tile(page, "Tools I built") == "3"
+    pick_person(page, "priya.n (finance)")  # another person: none of Omar's screen comes along
+    page.get_by_role("tab", name="Upload a tool").click()
+    page.wait_for_timeout(800)
+    assert visible(page, "Result for the tool you just submitted").count() == 0 and page.get_by_test_id("stFileUploaderFile").count() == 0
+    shot(page, "15-clean-for-priya")
+    pick_person(page, "omar.k (finance)")  # and back again: his upload is saved under his name, but the result is not on screen
+    page.get_by_role("tab", name="Upload a tool").click()
+    page.wait_for_timeout(800)
+    assert visible(page, "Result for the tool you just submitted").count() == 0 and tile(page, "Tools I built") == "3"
+    page.get_by_text("Manager", exact=True).click()  # another role
+    page.get_by_role("heading", name="My team: finance").wait_for(timeout=10000)
+    page.get_by_text("Builder", exact=True).click()
+    page.get_by_role("heading", name="My tools: priya.n").wait_for(timeout=10000)
+    page.get_by_role("tab", name="Upload a tool").click()
+    page.wait_for_timeout(800)
+    assert visible(page, "Result for the tool you just submitted").count() == 0 and page.get_by_test_id("stFileUploaderFile").count() == 0

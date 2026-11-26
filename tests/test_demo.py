@@ -285,3 +285,44 @@ def test_a_tool_waiting_for_sign_off_shows_who_it_waits_for_and_the_ai_reason(de
     pick.select_index(next(n for n, o in enumerate(pick.options) if o.startswith("gl-extract-cleaner"))).run()
     body = " ".join(m.value for m in at.markdown)
     assert "maria.s" in body and "Waiting" in body and "AI comparison: same job" in body
+
+
+def shows_a_result(at):
+    return any("Result for the tool you just submitted" in m.value for m in at.markdown)
+
+
+def test_the_result_of_an_upload_does_not_follow_a_change_of_person(demo_db, monkeypatch):
+    at = upload_app(monkeypatch, "2-good-workflow-omar", "omar.k")
+    press(at, "2. Submit")
+    assert shows_a_result(at) and "submitted" in at.session_state
+    at.sidebar.selectbox[0].set_value("priya.n").run()
+    assert not at.exception and not shows_a_result(at) and "submitted" not in at.session_state
+    assert at.header[0].value == "My tools: priya.n"
+    at.sidebar.selectbox[0].set_value("omar.k").run()  # and not when coming back either
+    assert not shows_a_result(at)
+    assert "accrual-push-with-approval" in statuses(demo_db)  # what Omar submitted is still saved, under his name
+
+
+def test_the_result_of_an_upload_does_not_follow_a_change_of_role(demo_db, monkeypatch):
+    at = upload_app(monkeypatch, "2-good-workflow-omar", "omar.k")
+    press(at, "2. Submit")
+    assert shows_a_result(at)
+    at.sidebar.radio[0].set_value("Manager").run()
+    assert not at.exception and at.header[0].value.startswith("My team:") and "submitted" not in at.session_state
+    at.sidebar.radio[0].set_value("Builder").run()
+    assert not at.exception and not shows_a_result(at)
+
+
+def test_a_comparison_made_before_pushing_does_not_follow_a_change_of_person(demo_db, monkeypatch):
+    at = upload_app(monkeypatch, "4-good-typescript-david", "david.c")
+    press(at, "1. Check for similar tools first")
+    assert "checked" in at.session_state
+    at.sidebar.selectbox[0].set_value("priya.n").run()
+    assert not at.exception and "checked" not in at.session_state
+
+
+def test_every_person_gets_a_new_empty_upload_box(demo_db):
+    at = AppTest.from_file(UI, default_timeout=60).run()
+    first = at.get("file_uploader")[0].key
+    at.sidebar.selectbox[0].set_value("omar.k").run()
+    assert at.get("file_uploader")[0].key != first

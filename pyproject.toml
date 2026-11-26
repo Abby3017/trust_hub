@@ -1,7 +1,7 @@
 [project]
 name = "ai-tool-gate"
 version = "0.1.0"
-description = "AI Tool Gate MVP, part 1: intake, mock analysis, rules, audit"
+description = "AI Trust Hub MVP, part 1: intake, mock analysis, rules, audit"
 requires-python = ">=3.11"
 dependencies = [
     "openai>=3.57.0",

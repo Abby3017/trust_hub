@@ -1,4 +1,4 @@
-# AI Tool Gate: part 1
+# AI Trust Hub: part 1
 
 Intake -> mock analysis -> mock AI review -> rules -> per-region law checks -> human review -> catalogue, with an audit log and JSON logs.
 Scanners are mocks behind one `Analyzer` interface (`src/gate/analyzers/base.py`); the AI review is a mock behind `Reviewer` (`src/gate/ai_review.py`, canned answers in `data/mock_ai_review.json`). Real ones plug in later.
