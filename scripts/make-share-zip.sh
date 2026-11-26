@@ -16,8 +16,8 @@ if ! git diff --quiet || ! git diff --cached --quiet; then
   exit 1
 fi
 
-# Real-looking keys only: OpenAI keys, Langfuse keys (a UUID after the prefix), or a key typed after OPENAI_API_KEY= / LANGFUSE_*_KEY=.
-pattern='sk-(proj|svcacct|admin)-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9]{40,}|[ps]k-lf-[0-9a-f]{8}-[0-9a-f]{4}-|OPENAI_API_KEY=[^[:space:]#]+|LANGFUSE_(PUBLIC|SECRET)_KEY=[^[:space:]#]+'
+# Real-looking keys only: OpenAI keys, Langfuse keys (a UUID after the prefix), or a long value typed after OPENAI_API_KEY= / LANGFUSE_*_KEY= (placeholders such as your-key are short).
+pattern='sk-(proj|svcacct|admin)-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9]{40,}|[ps]k-lf-[0-9a-f]{8}-[0-9a-f]{4}-|OPENAI_API_KEY=[A-Za-z0-9_-]{20,}|LANGFUSE_(PUBLIC|SECRET)_KEY=[A-Za-z0-9_-]{20,}'
 if git grep -nIE "$pattern" HEAD -- . ':!scripts/make-share-zip.sh'; then
   echo "Something above looks like a real key. Remove it from the repository before sharing." >&2
   exit 1
