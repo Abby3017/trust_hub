@@ -395,3 +395,20 @@ def test_a_reviewer_in_the_queue_is_not_given_the_fix_guide(demo_db, monkeypatch
     pick(at, "pick-queue", "journal-auto-poster")
     assert not at.exception and any(m.value.startswith("**F1**") for m in at.markdown)  # the findings are there
     assert not any(m.value == "##### How to fix (AI)" for m in at.markdown) and fix_button(at) is None and not guidance_shown(at)
+
+
+def test_the_browser_app_is_offline_unless_it_is_asked_to_go_live(demo_db, monkeypatch):
+    import gate.agents.runner as runners
+    import gate.llm_review as reviews
+
+    seen = []
+    real_reviewer, real_runner = reviews.make_reviewer, runners.make_runner
+    monkeypatch.setattr(reviews, "make_reviewer", lambda *a, **k: (seen.append(("review", k.get("offline"))), real_reviewer(*a, **k))[1])
+    monkeypatch.setattr(runners, "make_runner", lambda *a, **k: (seen.append(("agents", k.get("offline"))), real_runner(*a, **k))[1])
+    at = AppTest.from_file(UI, default_timeout=60).run()
+    assert not at.exception and seen == [("review", True), ("agents", True)]  # no key is needed, and none is used
+    seen.clear()
+    monkeypatch.setenv("GATE_UI_LIVE", "1")
+    st.cache_resource.clear()
+    at = AppTest.from_file(UI, default_timeout=60).run()
+    assert not at.exception and seen == [("review", False), ("agents", False)]  # with no key it still runs: the answers come from the cache, then the built-in ones

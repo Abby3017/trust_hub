@@ -1,14 +1,16 @@
-"""One app, two roles. Run: PYTHONPATH=src streamlit run src/gate/ui.py
+"""One app, two roles. Run: scripts/run.sh   (or: uv run streamlit run src/gate/ui.py)
 Status, findings, law references and duplicate matches come from the real gate.
 Usage and fork numbers are SAMPLE data (data/mock_activity.json) and are labelled as such."""
 import os
 from pathlib import Path
 
 import streamlit as st
+from dotenv import load_dotenv
 
 from gate import tracing
 from gate.app import build_service
 from gate.demo import MockActivity, MockSignoffs, compare_upload, display_status, failed_checks, finding_counts, load_mock, load_signoffs, preview_upload, reset_demo, submit_upload, tool_zip, usage_from, with_value
+from gate.agents.runner import make_runner
 from gate.errors import GateError
 from gate.llm_review import make_reviewer
 from gate.models import Finding, Manifest, Value, Severity, SimilarTool, SimilarVerdict
@@ -16,6 +18,7 @@ from gate.store import StoredSubmission
 from gate.value import load_assumptions, project, tools_csv
 
 ROOT = Path(__file__).resolve().parents[2]
+load_dotenv(ROOT / ".env")  # OPENAI_API_KEY, the Langfuse keys and the GATE_* settings, if the person has made a .env
 DATA = ROOT / "data"
 DB = Path(os.environ.get("GATE_DEMO_DB", ROOT / "demo.db"))
 STATUS_COLOUR = {"Approved": "green", "In review": "orange", "Blocked": "red", "Rejected": "gray"}
@@ -30,7 +33,10 @@ LONG_LIST = 5  # more findings than this are split into severity tabs
 
 
 def _open_backend():
-    return build_service(DATA, str(DB), reviewer=make_reviewer(DATA, offline=True))
+    """The browser demo replays cached AI answers, then the built-in ones, and never makes an AI call, so it runs anywhere with no key.
+    With GATE_UI_LIVE=1 and an OPENAI_API_KEY it makes real calls instead (the review, and the compare, fix and audit agents)."""
+    offline = os.environ.get("GATE_UI_LIVE") != "1"
+    return build_service(DATA, str(DB), reviewer=make_reviewer(DATA, offline=offline), agent_runner=make_runner(DATA, offline=offline))
 
 
 @st.cache_resource
