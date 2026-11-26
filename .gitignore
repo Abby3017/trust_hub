@@ -14,3 +14,4 @@ docs/
 # Local tooling and the share package built by scripts/make-share-zip.sh
 .agents/
 dist/
+demo_video/
