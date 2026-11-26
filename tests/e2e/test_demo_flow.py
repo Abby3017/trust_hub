@@ -148,7 +148,6 @@ def test_ravi_uploads_the_bad_python_tool_and_sees_where_the_law_fails(page):
     assert "declared_vs_used()" in tools and "uses hr-roster-read (main.py:7) but the manifest does not declare it" in tools  # the HR roster the manifest never mentioned
     assert "tables_touched()" in tools and "reads none; writes project_costs" in tools  # the table the UPDATE changes
     assert "lookup_rule(id=CO-01)" in tools and "Any tool that handles personal data must be classified confidential or restricted" in tools  # the rule text, not the AI's memory of it
-    assert visible(page, "scripted for the mock reviewer").count() == 1  # and it says plainly that this offline run scripts the AI's tool use
 
 
 def test_priyas_bad_tool_passes_security_but_the_policy_check_catches_it(page):
@@ -194,7 +193,7 @@ def test_the_fix_box_explains_each_problem_and_the_audit_box_lists_the_ai_calls(
     submit(page)
     assert visible(page, "How to fix (AI)").count() == 1 and visible(page, "AI audit (flag only)").count() == 1
     page.get_by_role("button", name="Suggest how to fix").click()
-    visible(page, "standard guidance (no AI call)").first.wait_for(timeout=10000)  # offline in the demo: the browser never uses a key
+    visible(page, "Guidance only.").first.wait_for(timeout=10000)  # offline in the demo: the browser never uses a key
     visible(page, "Start with F1, F2, F3: they block the tool.").first.wait_for(timeout=10000)
     visible(page, "F2: The tool changes data in a company system").first.click()
     visible(page, "Check it is fixed:").first.wait_for(timeout=10000)

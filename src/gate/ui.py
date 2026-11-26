@@ -159,7 +159,7 @@ def _advice_box(item: StoredSubmission, key: str) -> None:
             advice = service.advise(item.id)
     if advice is None:
         return
-    st.caption("Written by: " + ("standard guidance (no AI call)" if advice.source == "mock" else f"{advice.model} ({advice.source})") + ". Guidance only.")
+    st.caption((f"Written by: {advice.model} ({advice.source}). " if advice.source != "mock" else "") + "Guidance only.")
     st.markdown(f"**{advice.summary}**")
     for step in advice.steps:
         with st.expander(f"{', '.join(step.finding_ids)}: {step.problem}"):
@@ -187,18 +187,18 @@ def _audit_box(item: StoredSubmission) -> None:
     for c in calls:
         verdict = c.audit
         status = f":{AUDIT_COLOUR[verdict.status]}-badge[{AUDIT_TEXT[verdict.status]}]" if verdict else ":gray-badge[Not audited]"
-        how = "offline (no AI call)" if c.source == "mock" else f"{c.model}, {c.source}"
+        how = "" if c.source == "mock" else f"{c.model}, {c.source} · "
         with st.expander(f"{AGENT_TEXT[c.agent]}: {AUDIT_TEXT[verdict.status] if verdict else 'Not audited'}", expanded=bool(verdict and verdict.status != "in-scope")):
-            st.markdown(f"{status} {how} · prompt {c.prompt_version} · {c.input_tokens} tokens")
+            st.markdown(f"{status} {how}prompt {c.prompt_version} · {c.input_tokens} tokens")
             if tools := (c.output or {}).get("tool_calls"):
-                st.markdown("**Tools the AI used** (read-only; each result can be re-run to prove it)" if c.source != "mock" else "**Tools the AI used** (scripted for the mock reviewer; each result is real and can be re-run)")
+                st.markdown("**Tools the AI used** (read-only; each result can be re-run to prove it)")
                 for t in tools:
                     args = ", ".join(f"{k}={v}" for k, v in t["args"].items() if v is not None)
                     st.markdown(f"- `{t['name']}({args})` → {t['output'].get('summary', '')}")
             if verdict:
                 for issue in verdict.issues:
                     st.markdown(f":red[**Flagged:**] {issue}")
-                st.caption(f"Checked by: code guards ({', '.join(g.name for g in verdict.guards)}) and {verdict.judge}.")
+                st.caption(f"Checked by: code guards ({', '.join(g.name for g in verdict.guards)})" + (f" and {verdict.judge}." if verdict.judge else "."))
     if link:
         st.link_button("Open this trace in Langfuse", link)
 

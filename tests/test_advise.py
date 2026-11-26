@@ -108,4 +108,4 @@ def test_the_cli_prints_the_advice(tmp_path, capsys):
     sid = next(line.split()[-1] for line in capsys.readouterr().out.splitlines() if line.startswith("Submission id"))
     main([*args, "advise", sid])
     out = capsys.readouterr().out
-    assert "How to fix ap-vendor-sync (standard guidance, no AI call):" in out and "1. [F1]" in out and "read it at run time" in out
+    assert "How to fix ap-vendor-sync:" in out and "1. [F1]" in out and "read it at run time" in out

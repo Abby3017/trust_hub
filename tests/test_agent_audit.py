@@ -68,7 +68,7 @@ def test_only_answers_from_a_real_model_go_to_the_judge(tmp_path):
     service, _, _, client = service_with(tmp_path)
     result = service.check(S1)  # an empty catalogue and the offline reviewer: no model answered anything
     assert not [c for c in client.calls if c["response_format"] is LlmAudit]
-    assert calls_of(service, result.id)["review"].audit.judge == "code checks only (no AI call to judge)"
+    assert calls_of(service, result.id)["review"].audit.judge == ""
 
 
 def test_the_judge_can_flag_a_call_and_the_decision_does_not_change(tmp_path):
@@ -154,7 +154,7 @@ def test_the_cli_lists_the_calls_and_the_flags(tmp_path, capsys):
     sid = next(line.split()[-1] for line in capsys.readouterr().out.splitlines() if line.startswith("Submission id"))
     main([*args, "agents", sid])
     out = capsys.readouterr().out
-    assert "AI calls for ap-vendor-sync and the audit of each:" in out and "- review (offline, no AI call; prompt review-v2" in out and "IN-SCOPE" in out
+    assert "AI calls for ap-vendor-sync and the audit of each:" in out and "- review (prompt review-v2" in out and "IN-SCOPE" in out
 
 
 def test_the_audit_box_shows_each_call_and_the_flags(demo_db, monkeypatch):

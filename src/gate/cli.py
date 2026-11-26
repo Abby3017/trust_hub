@@ -49,8 +49,7 @@ def _details(f: Finding) -> None:
 
 
 def _print_advice(name: str, advice) -> None:
-    how = f"model {advice.model}, {advice.source}" if advice.source != "mock" else "standard guidance, no AI call"
-    print(f"How to fix {name} ({how}):")
+    print(f"How to fix {name}" + (f" (model {advice.model}, {advice.source})" if advice.source != "mock" else "") + ":")
     print(f"  {advice.summary}")
     for n, s in enumerate(advice.steps, 1):
         print(f"  {n}. [{', '.join(s.finding_ids)}] {s.problem}")
@@ -93,15 +92,15 @@ def prompts_to_sync() -> list[tuple[str, str, str]]:
 def _print_agents(name: str, calls) -> None:
     print(f"AI calls for {name} and the audit of each:")
     for c in calls:
-        how = "offline, no AI call" if c.source == "mock" else f"{c.model}, {c.source}"
+        how = "" if c.source == "mock" else f"{c.model}, {c.source}; "
         status = c.audit.status.upper() if c.audit else "the auditor itself, not audited" if c.agent == "audit" else "NOT AUDITED"
-        print(f"  - {c.agent} ({how}; prompt {c.prompt_version}; {c.input_tokens} tokens): {status}")
+        print(f"  - {c.agent} ({how}prompt {c.prompt_version}; {c.input_tokens} tokens): {status}")
         for t in (c.output or {}).get("tool_calls", []):
             print(f"      tool {t['name']}({json.dumps(t['args'])}): {t['output'].get('summary', '')}")
         if c.audit:
             for issue in c.audit.issues:
                 print(f"      FLAGGED: {issue}")
-            print(f"      guards: {', '.join(g.name + (' ok' if g.ok else ' FAILED') for g in c.audit.guards)}; judge: {c.audit.judge}")
+            print(f"      guards: {', '.join(g.name + (' ok' if g.ok else ' FAILED') for g in c.audit.guards)}" + (f"; judge: {c.audit.judge}" if c.audit.judge else ""))
 
 
 VERDICT_LABEL = {"same-job": "SAME JOB", "partial-overlap": "PARTIAL OVERLAP", "different": "DIFFERENT"}

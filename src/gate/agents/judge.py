@@ -143,9 +143,9 @@ class AuditAgent:
         by_ai = [c for c in calls if c.source != "mock"]  # an offline answer is just code: there is nothing for a judge to read
         if by_ai:
             outcome = self._runner.run(SPEC, build_user(sub, by_ai), LlmAudit, lambda: mock_audit(by_ai), submission_id, model=os.environ.get("GATE_JUDGE_MODEL") or None)
-            parsed, judge = outcome.parsed, "mock-judge (code checks only)" if outcome.source == "mock" else f"{outcome.model} ({outcome.source})"
+            parsed, judge = outcome.parsed, "" if outcome.source == "mock" else f"{outcome.model} ({outcome.source})"
         else:
-            parsed, judge = mock_audit(calls), "code checks only (no AI call to judge)"
+            parsed, judge = mock_audit(calls), ""
         judged = {j.agent: j for j in parsed.calls}
         done = []
         for c in calls:

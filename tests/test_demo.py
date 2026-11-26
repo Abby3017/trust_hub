@@ -208,7 +208,7 @@ def test_the_fix_box_appears_on_a_blocked_tool_and_the_button_shows_the_guidance
     assert not at.exception and any(m.value == "##### How to fix (AI)" for m in at.markdown)
     next(b for b in at.button if (b.key or "").startswith("advise-")).click().run()
     assert not at.exception
-    assert any("standard guidance (no AI call)" in c.value for c in at.caption)
+    assert any(c.value == "Guidance only." for c in at.caption)
     assert any(e.label.startswith("F1: ") for e in at.expander) and any("How to fix:" in m.value for e in at.expander for m in e.markdown)
 
 
