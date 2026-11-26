@@ -57,5 +57,5 @@ Setup is done. Next:
 
   scripts/run.sh        start the app, then open http://localhost:8501
   scripts/test.sh       run the automated tests
-  README.md             what each part does, and how to add your own OpenAI and Langfuse keys
+  README.md             what the project is, and how to add your own OpenAI and Langfuse keys
 EOF
