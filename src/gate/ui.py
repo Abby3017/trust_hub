@@ -148,15 +148,22 @@ def _compare_box(verdicts: list[SimilarVerdict]) -> None:
 
 def _advice_box(item: StoredSubmission, key: str) -> None:
     """The fix agent's guidance: what is wrong and how to fix it, for the person to act on. It never edits the tool."""
-    if not any(f.severity >= Severity.MEDIUM for f in item.decision.findings):
-        return
+    # Guidance is shown only for the tool whose button was pressed in this view, and only while that tool stays here:
+    # another person's earlier request, another tool, or a new view never brings it back until the button is pressed again.
+    last, opened = f"advice-last-{key}", f"advice-open-{key}"
+    if st.session_state.get(last) != item.id:  # a different tool is in this spot now (even one with nothing to fix)
+        st.session_state.pop(opened, None)
+        st.session_state[last] = item.id
+    if st.session_state.get("view-role") == "Manager" or not any(f.severity >= Severity.MEDIUM for f in item.decision.findings):
+        return  # the guide is for the builder who has to change the tool; a reviewer does not get it
     service, _, _ = _backend()
     st.markdown("##### How to fix (AI)")
-    advice = service.advice(item.id)
+    advice = service.advice(item.id) if st.session_state.get(opened) == item.id else None
     if advice is None:
         st.caption("Ask the fix agent what to change. It explains each problem and how to fix it; it never edits your tool.")
         if st.button("Suggest how to fix", key=f"advise-{key}-{item.id}"):
-            advice = service.advise(item.id)
+            advice = service.advice(item.id) or service.advise(item.id)  # an answer already given for this tool is reused, not paid for twice
+            st.session_state[opened] = item.id
     if advice is None:
         return
     st.caption((f"Written by: {advice.model} ({advice.source}). " if advice.source != "mock" else "") + "Guidance only.")

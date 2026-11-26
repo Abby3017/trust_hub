@@ -309,3 +309,34 @@ def test_a_new_person_or_role_starts_a_clean_view_and_the_product_is_called_ai_t
     page.get_by_role("tab", name="Upload a tool").click()
     page.wait_for_timeout(800)
     assert visible(page, "Result for the tool you just submitted").count() == 0 and page.get_by_test_id("stFileUploaderFile").count() == 0
+
+
+def open_tool(page, name):
+    """Pick a tool in the visible 'Open a tool' list by typing its name: the list is searchable, which is steadier than clicking an item."""
+    page.wait_for_timeout(1500)  # let the page finish re-rendering first
+    page.get_by_role("combobox", name="Open a tool").locator("visible=true").first.click()
+    page.keyboard.type(name)
+    page.keyboard.press("Enter")
+    page.wait_for_timeout(1500)
+
+
+def test_fix_guidance_shows_only_after_the_button_and_never_carries_over(page):
+    upload(page, "5-bad-typescript-priya")
+    submit(page)
+    page.get_by_role("button", name="Suggest how to fix").click()
+    visible(page, "Guidance only.").first.wait_for(timeout=10000)
+    page.get_by_text("Manager", exact=True).click()  # a reviewer is not given the fix guide
+    page.get_by_role("heading", name="My team: finance").wait_for(timeout=10000)
+    open_tool(page, "journal-auto-poster")
+    shot(page, "16-queue-no-fix-guide")
+    assert visible(page, "How to fix (AI)").count() == 0 and visible(page, "Guidance only.").count() == 0 and page.get_by_role("button", name="Suggest how to fix").count() == 0
+    page.get_by_text("Builder", exact=True).click()  # back as a builder: what was asked before is not on this screen
+    page.get_by_role("heading", name="My tools: priya.n").wait_for(timeout=10000)
+    page.get_by_role("tab", name="My tools").click()
+    open_tool(page, "journal-auto-poster")
+    assert visible(page, "How to fix (AI)").count() == 1 and visible(page, "Guidance only.").count() == 0
+    page.get_by_role("button", name="Suggest how to fix").click()
+    visible(page, "Guidance only.").first.wait_for(timeout=10000)
+    open_tool(page, "vendor-payment-ageing")  # another tool, then back
+    open_tool(page, "journal-auto-poster")
+    assert visible(page, "Guidance only.").count() == 0 and page.get_by_role("button", name="Suggest how to fix").count() == 1

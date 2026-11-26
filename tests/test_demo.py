@@ -326,3 +326,72 @@ def test_every_person_gets_a_new_empty_upload_box(demo_db):
     first = at.get("file_uploader")[0].key
     at.sidebar.selectbox[0].set_value("omar.k").run()
     assert at.get("file_uploader")[0].key != first
+
+
+REAL_UPLOADER = st.file_uploader  # before any test swaps it for a fake
+
+
+def guidance_shown(at):
+    return any(c.value == "Guidance only." for c in at.caption)
+
+
+def fix_button(at):
+    return next((b for b in at.button if (b.key or "").startswith("advise-")), None)
+
+
+def pick(at, key, name):
+    box = at.selectbox(key=key)
+    box.select_index(next(n for n, o in enumerate(box.options) if o.startswith(name))).run()
+
+
+def priya_asks_how_to_fix(demo_db, monkeypatch):
+    """Priya uploads her blocked tool and presses the button. Returns nothing: what she asked is now stored, as it was before."""
+    at = upload_app(monkeypatch, "5-bad-typescript-priya", "priya.n")
+    press(at, "2. Submit")
+    fix_button(at).click().run()
+    assert guidance_shown(at)
+
+
+def test_guidance_one_person_asked_for_is_not_shown_to_the_next_session(demo_db, monkeypatch):
+    priya_asks_how_to_fix(demo_db, monkeypatch)
+    monkeypatch.setattr(st, "file_uploader", REAL_UPLOADER)  # a fresh session of the app, with its own screen
+    at = AppTest.from_file(UI, default_timeout=60).run()  # priya.n again, another browser tab
+    pick(at, "pick-mine", "journal-auto-poster")
+    assert not guidance_shown(at) and fix_button(at) is not None  # the answer exists, but it is not on this screen until the button is pressed
+    fix_button(at).click().run()
+    assert not at.exception and guidance_shown(at)
+
+
+def test_guidance_is_forgotten_when_another_tool_is_opened(demo_db, monkeypatch):
+    priya_asks_how_to_fix(demo_db, monkeypatch)
+    monkeypatch.setattr(st, "file_uploader", REAL_UPLOADER)
+    at = AppTest.from_file(UI, default_timeout=60).run()
+    pick(at, "pick-mine", "journal-auto-poster")
+    fix_button(at).click().run()
+    assert guidance_shown(at)
+    pick(at, "pick-mine", "vendor-payment-ageing")  # another tool
+    pick(at, "pick-mine", "journal-auto-poster")  # and back
+    assert not guidance_shown(at) and fix_button(at) is not None
+
+
+def test_guidance_is_forgotten_when_the_person_or_role_changes(demo_db, monkeypatch):
+    priya_asks_how_to_fix(demo_db, monkeypatch)
+    monkeypatch.setattr(st, "file_uploader", REAL_UPLOADER)
+    at = AppTest.from_file(UI, default_timeout=60).run()
+    pick(at, "pick-mine", "journal-auto-poster")
+    fix_button(at).click().run()
+    assert guidance_shown(at)
+    at.sidebar.selectbox[0].set_value("omar.k").run()
+    at.sidebar.selectbox[0].set_value("priya.n").run()
+    pick(at, "pick-mine", "journal-auto-poster")
+    assert not guidance_shown(at)
+
+
+def test_a_reviewer_in_the_queue_is_not_given_the_fix_guide(demo_db, monkeypatch):
+    priya_asks_how_to_fix(demo_db, monkeypatch)  # her blocked tool now waits in the finance queue, with findings
+    monkeypatch.setattr(st, "file_uploader", REAL_UPLOADER)
+    at = AppTest.from_file(UI, default_timeout=60).run()
+    at.sidebar.radio[0].set_value("Manager").run()
+    pick(at, "pick-queue", "journal-auto-poster")
+    assert not at.exception and any(m.value.startswith("**F1**") for m in at.markdown)  # the findings are there
+    assert not any(m.value == "##### How to fix (AI)" for m in at.markdown) and fix_button(at) is None and not guidance_shown(at)
