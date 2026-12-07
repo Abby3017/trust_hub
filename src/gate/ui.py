@@ -185,7 +185,7 @@ def _advice_box(item: StoredSubmission, key: str) -> None:
 
 AUDIT_COLOUR = {"in-scope": "green", "warning": "orange", "out-of-scope": "red"}
 AUDIT_TEXT = {"in-scope": "In scope", "warning": "Warning", "out-of-scope": "Out of scope"}
-AGENT_TEXT = {"review": "AI review", "compare": "AI comparison", "fix": "Fix advice"}
+AGENT_TEXT = {"review": "AI review", "fix": "Fix advice"}  # the comparison is left out: it has its own advisory box (_compare_box), so the audit box does not repeat it
 
 
 def _audit_box(item: StoredSubmission) -> None:

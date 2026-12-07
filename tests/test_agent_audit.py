@@ -164,6 +164,15 @@ def test_the_audit_box_shows_each_call_and_the_flags(demo_db, monkeypatch):
     assert any(e.label == "AI review: In scope" for e in at.expander)
 
 
+def test_the_audit_box_leaves_out_the_comparison_which_has_its_own_advisory_box(demo_db, monkeypatch):
+    at = upload_app(monkeypatch, "4-good-typescript-david", "david.c")  # has a similar tool in the catalogue, so the compare agent is called
+    press(at, "2. Submit")
+    assert not at.exception
+    assert any(m.value == "##### AI comparison (advisory)" for m in at.markdown)  # the comparison is shown in its own section...
+    assert any(m.value == "##### AI audit (flag only)" for m in at.markdown) and any(e.label.startswith("AI review:") for e in at.expander)
+    assert not any(e.label.startswith("AI comparison:") for e in at.expander)  # ...and not repeated inside the audit box
+
+
 def test_sync_prompt_pushes_all_four_prompts_with_their_versions(capsys, langfuse):  # noqa: F811
     main(["--data", str(DATA), "--db", ":memory:", "--offline", "sync-prompt"])
     out = capsys.readouterr().out
