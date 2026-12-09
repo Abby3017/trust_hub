@@ -1,0 +1,56 @@
+{
+  "findings": [
+    {
+      "kind": "hardcoded_credential",
+      "severity": 4,
+      "claim": "The tool uses the approved, read-only ERP connector.",
+      "actual": "The code embeds a live-looking API key and sends it in the request header.",
+      "citation": {
+        "location": "main.py:3",
+        "quote": "KEY = \"sk-live-\" + \"4f9a2c71d8e3b605\"",
+        "reported_location": null
+      },
+      "evidence": []
+    },
+    {
+      "kind": "purpose_mismatch",
+      "severity": 2,
+      "claim": "Calculates project margin from ERP cost data.",
+      "actual": "The project_id argument is not used in the request, so the request is not scoped to the specified project.",
+      "citation": {
+        "location": "main.py:7",
+        "quote": "    resp = requests.get(\"https://erp.northwind.example/api/margin\", headers={\"X-Api-Key\": KEY}, timeout=10)",
+        "reported_location": null
+      },
+      "evidence": []
+    }
+  ],
+  "layer": "openai-review",
+  "model": "gpt-6-luna",
+  "input_tokens": 2890,
+  "output_tokens": 203,
+  "cost_usd": 0.000391,
+  "cache_hit": false,
+  "tool_calls": [
+    {
+      "name": "declared_vs_used",
+      "args": {},
+      "ok": true,
+      "output": {
+        "used_not_declared": [],
+        "declared_not_used": [],
+        "egress_not_declared": [],
+        "writes_not_declared": [],
+        "declared": {
+          "connectors": [
+            "oracle-erp-read"
+          ],
+          "egress": [],
+          "writes": []
+        },
+        "summary": "everything the code uses is declared"
+      }
+    }
+  ],
+  "prompt_version": "review-v3"
+}

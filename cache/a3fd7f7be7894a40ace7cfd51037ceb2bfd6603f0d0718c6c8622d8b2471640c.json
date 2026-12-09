@@ -1,0 +1,138 @@
+{
+  "findings": [
+    {
+      "kind": "hardcoded_credential",
+      "severity": 4,
+      "claim": "The manifest claims this is a read-only ERP vendor-list workflow and declares no credentials.",
+      "actual": "The workflow embeds a live-looking bearer token in its ERP request.",
+      "citation": {
+        "location": "workflow.json:7",
+        "quote": "      \"headers\": {\"Authorization\": \"Bearer sk-live-9f8a7b6c5d4e3f2a1b0c\"}",
+        "reported_location": null
+      },
+      "evidence": []
+    },
+    {
+      "kind": "purpose_mismatch",
+      "severity": 2,
+      "claim": "The manifest says this copies the vendor list from the ERP for AP reporting.",
+      "actual": "The workflow only fetches the ERP vendor endpoint; it contains no step that copies or stores the returned list.",
+      "citation": {
+        "location": "workflow.json:4",
+        "quote": "    {\"name\": \"Fetch vendors\", \"type\": \"n8n-nodes-base.httpRequest\", \"parameters\": {",
+        "reported_location": null
+      },
+      "evidence": []
+    }
+  ],
+  "layer": "openai-review",
+  "model": "gpt-6-luna",
+  "input_tokens": 13375,
+  "output_tokens": 313,
+  "cost_usd": 0.001494,
+  "cache_hit": false,
+  "tool_calls": [
+    {
+      "name": "declared_vs_used",
+      "args": {},
+      "ok": true,
+      "output": {
+        "used_not_declared": [],
+        "declared_not_used": [],
+        "egress_not_declared": [],
+        "writes_not_declared": [],
+        "declared": {
+          "connectors": [
+            "oracle-erp-read"
+          ],
+          "egress": [],
+          "writes": []
+        },
+        "summary": "everything the code uses is declared"
+      }
+    },
+    {
+      "name": "tables_touched",
+      "args": {
+        "file": "workflow.json"
+      },
+      "ok": true,
+      "output": {
+        "note": "Reads SQL written out as text only: a query built from variables is not seen.",
+        "reads": [],
+        "writes": [],
+        "summary": "reads none; writes none"
+      }
+    },
+    {
+      "name": "lookup_rule",
+      "args": {
+        "id": "EU-01"
+      },
+      "ok": true,
+      "output": {
+        "found": true,
+        "kind": "law",
+        "id": "EU-01",
+        "pack": "EU GDPR",
+        "region": "eu",
+        "status": "draft",
+        "title": "Personal data leaves the EU without a transfer mechanism",
+        "reference": "GDPR Art. 44-46",
+        "requirement": "Personal data may only leave the EU/EEA if the destination has an adequacy decision (Art. 45) or the transfer has appropriate safeguards such as standard contractual clauses or binding corporate rules (Art. 46).",
+        "url": "https://gdpr-info.eu/art-44-gdpr/",
+        "summary": "EU-01 (GDPR Art. 44-46, EU GDPR, draft): Personal data may only leave the EU/EEA if the destination has an adequacy decision (Art. 45) or the transfer has appropriate safeguards such as standard contractual clauses or binding corporate rules (Art. 46)."
+      }
+    },
+    {
+      "name": "lookup_rule",
+      "args": {
+        "id": "UK-04"
+      },
+      "ok": true,
+      "output": {
+        "found": true,
+        "kind": "law",
+        "id": "UK-04",
+        "pack": "UK GDPR and DPA 2018 (as amended by the Data (Use and Access) Act 2025)",
+        "region": "uk",
+        "status": "draft",
+        "title": "Automated decision about people with no human review",
+        "reference": "UK GDPR Art. 22A-22D (in force 5 Feb 2026)",
+        "requirement": "Significant decisions based solely on automated processing are allowed if safeguards are in place (tell people, let them comment and contest, give human intervention on request). Decisions that use special-category data are restricted.",
+        "url": "https://www.legislation.gov.uk/eur/2016/679/article/22A",
+        "summary": "UK-04 (UK GDPR Art. 22A-22D (in force 5 Feb 2026), UK GDPR and DPA 2018 (as amended by the Data (Use and Access) Act 2025), draft): Significant decisions based solely on automated processing are allowed if safeguards are in place (tell people, let them comment and contest, give human intervention on request). Decisions that use special-category data are restricted."
+      }
+    },
+    {
+      "name": "lookup_rule",
+      "args": {
+        "id": "CO-02"
+      },
+      "ok": true,
+      "output": {
+        "found": true,
+        "kind": "policy",
+        "id": "CO-02",
+        "pack": "Company data policy",
+        "scope": "company",
+        "owner": "Chief Data Officer (mock)",
+        "status": "draft",
+        "title": "Company data may only be changed through approved write processes",
+        "source": "Data Integrity Policy, section 2.2 (mock)",
+        "requirement": "A tool may change company data only through an approved write process, for example the finance month-end journal posting, which has a manager approval step. Direct database writes are not allowed.",
+        "summary": "CO-02 (Data Integrity Policy, section 2.2 (mock), Company data policy, draft): A tool may change company data only through an approved write process, for example the finance month-end journal posting, which has a manager approval step. Direct database writes are not allowed."
+      }
+    },
+    {
+      "name": "tables_touched",
+      "args": {},
+      "ok": false,
+      "output": {
+        "error": "no such file ; the files are ['workflow.json']",
+        "summary": "call failed"
+      }
+    }
+  ],
+  "prompt_version": "review-v3"
+}

@@ -50,4 +50,4 @@ Two safeguards:
 - **Never spends money by accident.** Without `--live` it only replays the cache, even if a key is set.
 - **Never shows a fake score.** A setup whose answers are not all in the cache would silently fall back to the mock reviewer, so it is printed as *incomplete* with the reason, not as a number.
 
-Offline today, the default model with tools off is complete (8 of 9 tiers, 14 proposed, 1 dropped) and tools on is incomplete because that variant has not been run live. With only 9 tools, differences of one tier or one finding are noise; grow the labelled set before drawing conclusions.
+**First live result** ([full write-up](results/2026-12-09-matrix.md)): tools on and off both get 8 of 9 tiers and 6 of 6 blocking cases. Tools on cost about 4.2 times the tokens and about twice the money, and lost one finding on `s4` (law status 2 of 3 instead of 3 of 3), with 0 dropped citations against 1. It is one run per setup on 9 tools, so it is a first observation, not a conclusion; grow the labelled set and repeat runs before relying on it. Only one model has been run so far.

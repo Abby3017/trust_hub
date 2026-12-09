@@ -1,0 +1,44 @@
+{
+  "findings": [],
+  "layer": "openai-review",
+  "model": "gpt-6-luna",
+  "input_tokens": 4909,
+  "output_tokens": 63,
+  "cost_usd": 0.000522,
+  "cache_hit": false,
+  "tool_calls": [
+    {
+      "name": "declared_vs_used",
+      "args": {},
+      "ok": true,
+      "output": {
+        "used_not_declared": [],
+        "declared_not_used": [],
+        "egress_not_declared": [],
+        "writes_not_declared": [],
+        "declared": {
+          "connectors": [
+            "oracle-erp-read"
+          ],
+          "egress": [],
+          "writes": []
+        },
+        "summary": "everything the code uses is declared"
+      }
+    },
+    {
+      "name": "tables_touched",
+      "args": {
+        "file": null
+      },
+      "ok": true,
+      "output": {
+        "note": "Reads SQL written out as text only: a query built from variables is not seen.",
+        "reads": [],
+        "writes": [],
+        "summary": "reads none; writes none"
+      }
+    }
+  ],
+  "prompt_version": "review-v3"
+}

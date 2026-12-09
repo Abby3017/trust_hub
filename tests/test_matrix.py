@@ -58,3 +58,11 @@ def test_default_matrix_never_calls_a_model_without_live(tmp_path):
     """No key, no network, empty cache: every variant is reported as incomplete rather than failing or spending money."""
     rows = run_matrix(DATA, variants(["m"], "both"), env={}, cache_dir=tmp_path)
     assert [r.status for r in rows] == ["incomplete", "incomplete"] and all(r.cost_usd is None for r in rows)
+
+
+def test_spend_includes_the_catalogue_tools_reviewed_to_seed_the_catalogue():
+    """The catalogue seed is reviewed by the model too. Leaving it out made a live run look cheaper than it was."""
+    report = run_eval(DATA, reviewer=FakeModel(invent=False))
+    assert report.seed_reviews == 5 and report.seed_tokens == 5 * 120 and round(report.seed_cost_usd, 6) == 0.005
+    row = run_matrix(DATA, [Variant("m", tools=False)], reviewer_for=lambda v: FakeModel(invent=False))[0]
+    assert row.tokens == 14 * 120 and row.cost_usd == 0.014

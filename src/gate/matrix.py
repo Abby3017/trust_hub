@@ -67,7 +67,7 @@ def _row(v: Variant, report: EvalReport) -> MatrixRow:
     caught, should = report.blocking
     regions_ok, regions_n = report.region_checks
     fallback = sum(1 for r in report.rows if not r.ai_is_model)
-    costs = [r.ai_cost_usd for r in report.rows if r.ai_cost_usd is not None]
+    costs = [r.ai_cost_usd for r in report.rows if r.ai_cost_usd is not None] + ([report.seed_cost_usd] if report.seed_cost_usd is not None else [])
     return MatrixRow(
         label=v.label,
         model=v.model,
@@ -86,8 +86,8 @@ def _row(v: Variant, report: EvalReport) -> MatrixRow:
         dropped=q.dropped if q else 0,
         unproven=q.unproven if q else 0,
         corrected=q.corrected if q else 0,
-        tool_calls=q.tool_calls if q else 0,
-        tokens=sum(r.ai_tokens for r in report.rows),
+        tool_calls=(q.tool_calls if q else 0) + report.seed_tool_calls,
+        tokens=sum(r.ai_tokens for r in report.rows) + report.seed_tokens,
         cost_usd=round(sum(costs), 6) if costs else None,
         total_ms=report.total_ms,
     )
@@ -130,5 +130,5 @@ def to_markdown(rows: list[MatrixRow]) -> str:
     notes = [f"- **{r.label}**: {r.note}" for r in rows if r.note]
     if notes:
         lines += ["", "## Not comparable yet", ""] + notes
-    lines += ["", "Tokens are those recorded when the answer was produced. Cost counts only live calls made by this run. Dropped = findings whose quote is not in the tool (rate = dropped / proposed). A few tools are too small a sample to call a rate."]
+    lines += ["", "Accuracy columns grade the labelled submissions only. Tokens, tool calls and cost include the catalogue tools the evaluation also reviews to seed the catalogue. Tokens are those recorded when the answer was produced. Cost counts only live calls made by this run. Dropped = findings whose quote is not in the tool (rate = dropped / proposed). A few tools are too small a sample to call a rate."]
     return "\n".join(lines) + "\n"

@@ -55,7 +55,7 @@ More options: `scripts/run.sh --port 8600`, `--reset` (rebuild demo data), `--li
 | AI citations verified / dropped | 13 / 1 (one run on 9 tools: a datapoint, not a rate) |
 | Open failure | `s4-timesheet-anomaly`: label says Tier 2, the live model blocks it. Kept as a failing case on purpose. |
 
-Nine mock tools is enough to catch regressions, not to claim accuracy. See [evaluation](docs/engineering/evaluation.md).
+A live ablation run (same model, read-only tools off vs on) found the tools cost about 4.2 times the tokens and twice the money for no gain in tier accuracy on this set; [the numbers and the caveats](docs/engineering/results/2026-12-09-matrix.md). Nine mock tools is enough to catch regressions, not to claim accuracy. See [evaluation](docs/engineering/evaluation.md).
 
 ## Honest limits
 - Mock data throughout: people, teams, connectors, usage numbers, rule packs.

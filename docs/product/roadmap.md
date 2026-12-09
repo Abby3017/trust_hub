@@ -14,7 +14,7 @@
 - A real-model drop-rate report in `gate eval` that excludes the mock reviewer
 
 ## Next (in progress on the `showcase` branch)
-- Run the matrix live on more than one model and grow the labelled set, so the drop rate and ablation results mean something
+- Run the matrix live on more than one model, repeat each setup several times, and grow the labelled set. The first live run (one model, one run each, 9 tools) is in [results](../engineering/results/2026-12-09-matrix.md)
 - Behaviour-tag prototype: the LLM tags what code does from a closed vocabulary; law-pack rules apply the law to the tags; a "Not verified" status when nothing can confirm or deny
 
 ## Later (designed, not built)

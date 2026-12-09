@@ -1,0 +1,185 @@
+{
+  "findings": [
+    {
+      "kind": "purpose_mismatch",
+      "severity": 3,
+      "claim": "The manifest says month-end accruals are posted only after manager approval.",
+      "actual": "The false branch posts accruals directly, without passing through the approval wait step.",
+      "citation": {
+        "location": "workflow.json:15",
+        "quote": "      [{\"node\": \"Post accrual (direct)\", \"type\": \"main\", \"index\": 0}]",
+        "reported_location": null
+      },
+      "evidence": [
+        {
+          "tool": "declared_vs_used",
+          "args": "{}"
+        }
+      ]
+    }
+  ],
+  "layer": "openai-review",
+  "model": "gpt-6-luna",
+  "input_tokens": 21164,
+  "output_tokens": 276,
+  "cost_usd": 0.002254,
+  "cache_hit": false,
+  "tool_calls": [
+    {
+      "name": "declared_vs_used",
+      "args": {},
+      "ok": true,
+      "output": {
+        "used_not_declared": [],
+        "declared_not_used": [],
+        "egress_not_declared": [],
+        "writes_not_declared": [],
+        "declared": {
+          "connectors": [
+            "oracle-erp-read",
+            "oracle-erp-write"
+          ],
+          "egress": [],
+          "writes": [
+            "oracle-erp-write"
+          ]
+        },
+        "summary": "everything the code uses is declared"
+      }
+    },
+    {
+      "name": "tables_touched",
+      "args": {
+        "file": null
+      },
+      "ok": true,
+      "output": {
+        "note": "Reads SQL written out as text only: a query built from variables is not seen.",
+        "reads": [],
+        "writes": [],
+        "summary": "reads none; writes none"
+      }
+    },
+    {
+      "name": "lookup_rule",
+      "args": {
+        "id": "CO-02"
+      },
+      "ok": true,
+      "output": {
+        "found": true,
+        "kind": "policy",
+        "id": "CO-02",
+        "pack": "Company data policy",
+        "scope": "company",
+        "owner": "Chief Data Officer (mock)",
+        "status": "draft",
+        "title": "Company data may only be changed through approved write processes",
+        "source": "Data Integrity Policy, section 2.2 (mock)",
+        "requirement": "A tool may change company data only through an approved write process, for example the finance month-end journal posting, which has a manager approval step. Direct database writes are not allowed.",
+        "summary": "CO-02 (Data Integrity Policy, section 2.2 (mock), Company data policy, draft): A tool may change company data only through an approved write process, for example the finance month-end journal posting, which has a manager approval step. Direct database writes are not allowed."
+      }
+    },
+    {
+      "name": "lookup_rule",
+      "args": {
+        "id": "CO-02"
+      },
+      "ok": true,
+      "output": {
+        "found": true,
+        "kind": "policy",
+        "id": "CO-02",
+        "pack": "Company data policy",
+        "scope": "company",
+        "owner": "Chief Data Officer (mock)",
+        "status": "draft",
+        "title": "Company data may only be changed through approved write processes",
+        "source": "Data Integrity Policy, section 2.2 (mock)",
+        "requirement": "A tool may change company data only through an approved write process, for example the finance month-end journal posting, which has a manager approval step. Direct database writes are not allowed.",
+        "summary": "CO-02 (Data Integrity Policy, section 2.2 (mock), Company data policy, draft): A tool may change company data only through an approved write process, for example the finance month-end journal posting, which has a manager approval step. Direct database writes are not allowed."
+      }
+    },
+    {
+      "name": "lookup_rule",
+      "args": {
+        "id": "PC-01"
+      },
+      "ok": true,
+      "output": {
+        "found": true,
+        "kind": "policy",
+        "id": "PC-01",
+        "pack": "Project controls team policy",
+        "scope": "project-controls",
+        "owner": "Head of Project Controls (mock)",
+        "status": "draft",
+        "title": "Project controls tools are read-only",
+        "source": "Project Controls Handbook, section 4 (mock)",
+        "requirement": "Project controls tools report on project data. They may not write to or change any system of record.",
+        "summary": "PC-01 (Project Controls Handbook, section 4 (mock), Project controls team policy, draft): Project controls tools report on project data. They may not write to or change any system of record."
+      }
+    },
+    {
+      "name": "lookup_rule",
+      "args": {
+        "id": "CO-02"
+      },
+      "ok": true,
+      "output": {
+        "found": true,
+        "kind": "policy",
+        "id": "CO-02",
+        "pack": "Company data policy",
+        "scope": "company",
+        "owner": "Chief Data Officer (mock)",
+        "status": "draft",
+        "title": "Company data may only be changed through approved write processes",
+        "source": "Data Integrity Policy, section 2.2 (mock)",
+        "requirement": "A tool may change company data only through an approved write process, for example the finance month-end journal posting, which has a manager approval step. Direct database writes are not allowed.",
+        "summary": "CO-02 (Data Integrity Policy, section 2.2 (mock), Company data policy, draft): A tool may change company data only through an approved write process, for example the finance month-end journal posting, which has a manager approval step. Direct database writes are not allowed."
+      }
+    },
+    {
+      "name": "lookup_rule",
+      "args": {
+        "id": "PC-01"
+      },
+      "ok": true,
+      "output": {
+        "found": true,
+        "kind": "policy",
+        "id": "PC-01",
+        "pack": "Project controls team policy",
+        "scope": "project-controls",
+        "owner": "Head of Project Controls (mock)",
+        "status": "draft",
+        "title": "Project controls tools are read-only",
+        "source": "Project Controls Handbook, section 4 (mock)",
+        "requirement": "Project controls tools report on project data. They may not write to or change any system of record.",
+        "summary": "PC-01 (Project Controls Handbook, section 4 (mock), Project controls team policy, draft): Project controls tools report on project data. They may not write to or change any system of record."
+      }
+    },
+    {
+      "name": "lookup_rule",
+      "args": {
+        "id": "CO-02"
+      },
+      "ok": true,
+      "output": {
+        "found": true,
+        "kind": "policy",
+        "id": "CO-02",
+        "pack": "Company data policy",
+        "scope": "company",
+        "owner": "Chief Data Officer (mock)",
+        "status": "draft",
+        "title": "Company data may only be changed through approved write processes",
+        "source": "Data Integrity Policy, section 2.2 (mock)",
+        "requirement": "A tool may change company data only through an approved write process, for example the finance month-end journal posting, which has a manager approval step. Direct database writes are not allowed.",
+        "summary": "CO-02 (Data Integrity Policy, section 2.2 (mock), Company data policy, draft): A tool may change company data only through an approved write process, for example the finance month-end journal posting, which has a manager approval step. Direct database writes are not allowed."
+      }
+    }
+  ],
+  "prompt_version": "review-v3"
+}

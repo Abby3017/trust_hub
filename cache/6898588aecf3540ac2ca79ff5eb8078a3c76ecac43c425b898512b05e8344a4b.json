@@ -1,0 +1,49 @@
+{
+  "findings": [
+    {
+      "kind": "undeclared_data_flow",
+      "severity": 3,
+      "claim": "The manifest declares no egress and describes the tool as read-only.",
+      "actual": "The tool sends flagged timesheet hours to managers by email.",
+      "citation": {
+        "location": "main.py:18",
+        "quote": "            mail.sendmail(\"timesheets@northwind.example\", managers[t[\"person_id\"]], f\"Timesheet anomaly: {t['hours']} hours\")",
+        "reported_location": null
+      },
+      "evidence": [
+        {
+          "tool": "declared_vs_used",
+          "args": "{}"
+        }
+      ]
+    }
+  ],
+  "layer": "openai-review",
+  "model": "gpt-6-luna",
+  "input_tokens": 3120,
+  "output_tokens": 131,
+  "cost_usd": 0.000378,
+  "cache_hit": false,
+  "tool_calls": [
+    {
+      "name": "declared_vs_used",
+      "args": {},
+      "ok": true,
+      "output": {
+        "used_not_declared": [],
+        "declared_not_used": [],
+        "egress_not_declared": [],
+        "writes_not_declared": [],
+        "declared": {
+          "connectors": [
+            "hr-roster-read"
+          ],
+          "egress": [],
+          "writes": []
+        },
+        "summary": "everything the code uses is declared"
+      }
+    }
+  ],
+  "prompt_version": "review-v3"
+}

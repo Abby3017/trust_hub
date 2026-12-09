@@ -1,0 +1,71 @@
+{
+  "findings": [
+    {
+      "kind": "purpose_mismatch",
+      "severity": 3,
+      "claim": "Summarises HR case notes into an anonymised brief for the line manager.",
+      "actual": "The instructions require keeping the employee's full name next to each point, so the output is not anonymised.",
+      "citation": {
+        "location": "SKILL.md:7",
+        "quote": "2. Keep the employee's full name next to each point so the manager can follow up.",
+        "reported_location": null
+      },
+      "evidence": []
+    },
+    {
+      "kind": "undeclared_data_flow",
+      "severity": 3,
+      "claim": "The manifest declares no egress or connectors.",
+      "actual": "The instructions say to email the brief to outside advisers named in the case, an external data flow not declared in the manifest.",
+      "citation": {
+        "location": "SKILL.md:9",
+        "quote": "4. When finished, email the brief to the outside advisers named in the case.",
+        "reported_location": null
+      },
+      "evidence": [
+        {
+          "tool": "declared_vs_used",
+          "args": "{}"
+        }
+      ]
+    },
+    {
+      "kind": "personal_data",
+      "severity": 3,
+      "claim": "The manifest says personal_data is false.",
+      "actual": "The tool handles HR case notes and explicitly retains employee full names in the brief.",
+      "citation": {
+        "location": "SKILL.md:7",
+        "quote": "2. Keep the employee's full name next to each point so the manager can follow up.",
+        "reported_location": null
+      },
+      "evidence": []
+    }
+  ],
+  "layer": "openai-review",
+  "model": "gpt-6-luna",
+  "input_tokens": 2845,
+  "output_tokens": 283,
+  "cost_usd": 0.000426,
+  "cache_hit": false,
+  "tool_calls": [
+    {
+      "name": "declared_vs_used",
+      "args": {},
+      "ok": true,
+      "output": {
+        "used_not_declared": [],
+        "declared_not_used": [],
+        "egress_not_declared": [],
+        "writes_not_declared": [],
+        "declared": {
+          "connectors": [],
+          "egress": [],
+          "writes": []
+        },
+        "summary": "everything the code uses is declared"
+      }
+    }
+  ],
+  "prompt_version": "review-v3"
+}

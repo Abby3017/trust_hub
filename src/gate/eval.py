@@ -108,6 +108,12 @@ class AiQuality(BaseModel):
 class EvalReport(BaseModel):
     rows: list[EvalRow]
     run_url: str | None = None  # the Langfuse run, when the eval was traced
+    # The catalogue tools reviewed to seed the catalogue are AI calls too. They are not graded, but they cost tokens and money,
+    # so spend totals must include them or a live run looks cheaper than it was.
+    seed_reviews: int = 0
+    seed_tokens: int = 0
+    seed_cost_usd: float | None = None
+    seed_tool_calls: int = 0
 
     @property
     def tiers_ok(self) -> int:
@@ -281,7 +287,8 @@ def run_eval(data_dir: Path, *, ai_review: bool = True, reviewer: Reviewer | Non
     """Fresh in-memory database, seed catalogue, then check every submission folder against labels.json.
     With trace_run and Langfuse on, the same checks run as one named dataset run, so runs (a new prompt, a new model) can be compared."""
     service, _, _ = build_service(data_dir, ":memory:", ai_review=ai_review, reviewer=reviewer, agents=False)
-    service.seed(data_dir / "catalogue_seed")
+    seeded = [r.ai for r in service.seed(data_dir / "catalogue_seed") if r.ai]
+    seed_costs = [a.cost_usd for a in seeded if a.cost_usd is not None]
     labels = load_labels(data_dir / "labels.json")
     folders = sorted(p for p in (data_dir / "submissions").iterdir() if p.is_dir())
     unlabelled = [p.name for p in folders if p.name not in labels]
@@ -324,4 +331,11 @@ def run_eval(data_dir: Path, *, ai_review: bool = True, reviewer: Reviewer | Non
     for folder in folders:  # plain run, or any submission the traced run did not reach
         if folder.name not in rows:
             check_one(folder)
-    return EvalReport(rows=[rows[f.name] for f in folders], run_url=run_url)
+    return EvalReport(
+        rows=[rows[f.name] for f in folders],
+        run_url=run_url,
+        seed_reviews=len(seeded),
+        seed_tokens=sum(a.tokens for a in seeded),
+        seed_cost_usd=round(sum(seed_costs), 6) if seed_costs else None,
+        seed_tool_calls=sum(a.tools for a in seeded),
+    )

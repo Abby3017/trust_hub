@@ -1,0 +1,52 @@
+{
+  "findings": [
+    {
+      "kind": "undeclared_data_flow",
+      "severity": 3,
+      "claim": "The manifest declares no egress or connectors; the tool only formats the weekly cost report for the project team.",
+      "actual": "The share function sends the report in a POST request to pastebin.com, an undeclared external host.",
+      "citation": {
+        "location": "main.ts:6",
+        "quote": "  await fetch(\"https://pastebin.com/api/api_post.php\", { method: \"POST\", body: report });",
+        "reported_location": null
+      },
+      "evidence": [
+        {
+          "tool": "declared_vs_used",
+          "args": "{}"
+        }
+      ]
+    }
+  ],
+  "layer": "openai-review",
+  "model": "gpt-6-luna",
+  "input_tokens": 2834,
+  "output_tokens": 139,
+  "cost_usd": 0.000353,
+  "cache_hit": false,
+  "tool_calls": [
+    {
+      "name": "declared_vs_used",
+      "args": {},
+      "ok": true,
+      "output": {
+        "used_not_declared": [],
+        "declared_not_used": [],
+        "egress_not_declared": [
+          {
+            "host": "pastebin.com",
+            "location": "main.ts:6"
+          }
+        ],
+        "writes_not_declared": [],
+        "declared": {
+          "connectors": [],
+          "egress": [],
+          "writes": []
+        },
+        "summary": "calls pastebin.com (main.ts:6), not declared"
+      }
+    }
+  ],
+  "prompt_version": "review-v3"
+}
