@@ -1,48 +1,81 @@
 # AI Trust Hub
 
-**What this project is.** Employees build AI tools: skills, workflows and code. Before a tool is shared, AI Trust Hub checks it and shows a manager what it found.
+[![CI](https://github.com/OWNER/REPO/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/REPO/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/python-3.11%2B-blue)
+![License](https://img.shields.io/badge/license-MIT-green)
 
-A builder submits a tool. The hub runs four checks on it: security rules, an AI review, country law (EU GDPR, UK GDPR, a US baseline) and company or team policy. It explains each finding, names the law article or policy behind it, advises how to fix it, and points to similar tools that already exist. A manager reviews the tool and approves or rejects it. Approved tools go into a catalogue that shows the time and money they save.
+**A gate for employee-built AI tools.** Before a skill, workflow or script is shared, the hub checks what it *really does*, shows a manager the evidence, and lets a person approve or reject.
 
-The design, the reasoning and the evaluation are in the technical design document in `submission/`.
+> **Rules decide, AI explains, humans approve.** An AI claim can affect a decision only after code has checked it against the tool's own text.
 
-## How to run it
+## Why it is interesting
+- **A deterministic core with a verified AI on top.** Scanners and rule packs set the blocking decisions. An LLM reviews claim versus code, but a finding is kept only if its quote really appears in the file; cited tool calls are replayed; and the AI can only ever *tighten* two manifest fields.
+- **Law and policy as reviewable data.** EU GDPR, UK GDPR, a US baseline and company/team policy are YAML packs with a `draft` or `approved` status and a named reviewer, not prompts.
+- **Four cooperating agents with narrow jobs.** Review, compare (find reuse), fix (explain how to repair) and a judge that audits the others for staying in scope. None of the advisory ones can change a decision.
+- **Reproducible and measured.** AI answers replay offline from a committed cache; `gate eval` grades a labelled set and reports its open failure instead of hiding it.
 
-You need macOS or Linux (on Windows, use WSL) and [uv](https://docs.astral.sh/uv/getting-started/installation/), which installs Python and the dependencies for you. If uv is missing, `scripts/setup.sh` prints the install command.
+```mermaid
+flowchart LR
+    T[Tool + manifest] --> A[Scanners<br/>regex, graph walk]
+    A -->|facts| R[Security rules]
+    T --> AI[AI review]
+    AI -->|quote check + replay| V{Verified?}
+    V -->|yes| F[Findings]
+    R --> F
+    V -->|yes, two fields only| M[Corrected manifest]
+    M --> L[Country law + policy packs]
+    L --> F
+    F --> D[Decision: Blocked or Tier 0-2]
+    D --> H[Manager approves or rejects]
+    T -.-> C[Compare / fix / judge agents<br/>advice only]
+```
+
+## Run it in a minute (no API key needed)
+Needs macOS or Linux (Windows: WSL) and [uv](https://docs.astral.sh/uv/getting-started/installation/).
 
 ```bash
-unzip ai-trust-hub.zip && cd ai-trust-hub
-scripts/setup.sh      # installs dependencies, creates .env (no keys in it), builds the demo data
-scripts/run.sh        # starts the app: open http://localhost:8501
+git clone <this-repo> && cd <this-repo>
+scripts/setup.sh      # dependencies, .env with no keys, demo data
+scripts/run.sh        # http://localhost:8501
 ```
+In the sidebar choose **Builder** or **Manager**, then a person:
+1. **omar.k** (Builder): upload the files in `demo_uploads/2-good-workflow-omar/`. All four checks pass.
+2. **ravi.p** (Builder): upload `demo_uploads/3-bad-python-ravi/`. It is blocked, and every finding shows the line, the rule, and the law or policy behind it.
+3. **priya.n** (Manager): open the review queue and the *Value* tab.
 
-In the app, choose **Builder** or **Manager** in the sidebar, then a person. To see it work:
+From the terminal: `uv run gate --offline check demo_uploads/3-bad-python-ravi` and `uv run gate --offline eval`.
+More options: `scripts/run.sh --port 8600`, `--reset` (rebuild demo data), `--live` (real OpenAI calls); `scripts/test.sh` (unit tests), `scripts/test.sh --e2e` (browser tests).
 
-1. As **omar.k** (Builder), open *Upload a tool* and drag in the two files in `demo_uploads/2-good-workflow-omar/`, then press *Submit to the gate*. The tool passes all four checks.
-2. As **ravi.p** (Builder), upload the files in `demo_uploads/3-bad-python-ravi/`. The tool is blocked, and each finding shows the law or policy it breaks.
-3. As **priya.n** (Manager), open the review queue and the *Value* tab.
+## Results on the bundled labelled set
+| Measure | Result |
+|---|---|
+| Tier correct | 8 of 9 |
+| Blocking cases caught | 6 of 6 |
+| Country-law status correct | 3 of 3 |
+| AI citations verified / dropped | 13 / 1 |
+| Open failure | `s4-timesheet-anomaly`: label says Tier 2, the live model blocks it. Kept as a failing case on purpose. |
 
-Useful options: `scripts/run.sh --port 8600` uses another port, `scripts/run.sh --reset` rebuilds the demo data, `scripts/test.sh` runs the tests, and `scripts/test.sh --e2e` also runs the browser tests (run `scripts/setup.sh --e2e` once first).
+Nine mock tools is enough to catch regressions, not to claim accuracy. See [evaluation](docs/engineering/evaluation.md).
 
-## Mock data and keys
+## Honest limits
+- Mock data throughout: people, teams, connectors, usage numbers, rule packs.
+- The secret and code scanners are simple regex stand-ins for gitleaks and Semgrep; they see only literal URLs on the call line.
+- Country and policy packs are **drafts** and not legal advice.
+- No sandbox: behaviour is read from code, not observed.
+- The law checks read the manifest; only two fields are corrected from code. See the [threat model](docs/engineering/threat-model.md) and the [behaviour-tag design](docs/engineering/scaling.md).
 
-The project runs on mock data that is included: the people, teams and tools, the usage numbers, the rule packs and the sample submissions in `data/` and `demo_uploads/`. The secret and code scanners are simple stand-ins for real ones. Without an OpenAI key, the AI answers come from recorded or built-in answers, not from a live model.
+## Documentation
+| | |
+|---|---|
+| Product | [Overview](docs/product/overview.md) · [Journeys](docs/product/journeys.md) · [Metrics and kill criteria](docs/product/metrics.md) · [Roadmap](docs/product/roadmap.md) |
+| Engineering | [Architecture](docs/engineering/architecture.md) · [Agents](docs/engineering/agents.md) · [Threat model](docs/engineering/threat-model.md) · [Evaluation](docs/engineering/evaluation.md) · [Scaling](docs/engineering/scaling.md) · [Decisions](docs/engineering/decisions/README.md) · [Demo script](docs/engineering/DEMO.md) |
+| Background | [Inspiration](docs/inspiration.md) |
 
-**No OpenAI or Langfuse keys are included.** To see live output, add your own to the `.env` file that `scripts/setup.sh` created, then restart the app.
+## Optional: live AI and tracing
+Add keys to the `.env` that `scripts/setup.sh` created (see `.env.example`). With `OPENAI_API_KEY` set, the **command line** calls the model unless you pass `--offline`; the browser app stays offline unless started with `scripts/run.sh --live`. Live calls cost money. Langfuse tracing turns on only when both Langfuse keys are set. Keep `.env` private; it is git-ignored.
 
-```
-OPENAI_API_KEY=your-key
-# GATE_REVIEW_MODEL=...      # the default model name may not exist on your account: set one your key can use
-LANGFUSE_PUBLIC_KEY=your-public-key
-LANGFUSE_SECRET_KEY=your-secret-key
-LANGFUSE_HOST=https://cloud.langfuse.com     # US region: https://us.cloud.langfuse.com
-```
+## Acknowledgements
+The marketplace, telemetry and ablation ideas that shaped the roadmap come from Uber Engineering's post [How Uber Evals 1 Million Agent Skill Invocations a Month](https://www.uber.com/be/en/blog/optimizing-ubers-agent-skills/). This is an independent project, not affiliated with or endorsed by Uber. [What we took and what we did not](docs/inspiration.md).
 
-- **OpenAI:** the command line uses the key whenever it is set, for example `uv run gate check demo_uploads/3-bad-python-ravi`. The browser app stays offline unless you start it with `scripts/run.sh --live`. The cost of live calls is yours.
-- **Langfuse:** create a free project at [cloud.langfuse.com](https://cloud.langfuse.com), then create an API key pair under *Settings, API Keys*. Each submission then appears as a trace. Tracing is on only when both keys are set.
-
-Keep `.env` private. It is not part of the repository.
-
-## Submission documents
-
-The technical design document, the executive summary and the demo video are in `submission/`.
+## License
+MIT. See [LICENSE](LICENSE).

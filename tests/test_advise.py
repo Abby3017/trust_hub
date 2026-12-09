@@ -1,7 +1,7 @@
 import pytest
 
 from conftest import DATA, ROOT, SUBMISSIONS
-from gate.agents.advise import SYSTEM, LlmAdvice, LlmStep, findings_to_fix
+from gate.agents.advise import LlmAdvice, LlmStep, findings_to_fix
 from gate.agents.hints import HINTS, hint_for
 from gate.agents.runner import AgentRunner
 from gate.app import build_service

@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Install
+        run: uv sync --locked --python ${{ matrix.python-version }}
+      - name: Lint (syntax errors and unused or undefined names)
+        run: uvx ruff check src tests scripts
+      - name: Unit tests (no network, no keys)
+        run: uv run --python ${{ matrix.python-version }} pytest
+      - name: Offline evaluation replays AI answers from the committed cache
+        run: uv run --python ${{ matrix.python-version }} gate --offline --db "$RUNNER_TEMP/ci.db" eval --out "$RUNNER_TEMP/eval.md"

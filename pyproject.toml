@@ -37,3 +37,15 @@ pythonpath = ["src"]
 testpaths = ["tests"]
 addopts = "-m 'not e2e'"
 markers = ["e2e: browser tests; need Chromium (uv run playwright install chromium); run with -m e2e"]
+
+[tool.ruff]
+# The code base uses long lines on purpose, so only real errors are checked: syntax errors and pyflakes (unused or undefined names).
+line-length = 320
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E9", "F"]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests import pytest fixtures from other test modules; the "redefinition" is how pytest picks them up.
+"tests/*" = ["F811"]

@@ -464,13 +464,14 @@ def _value_tab(service, mock: MockActivity) -> None:
 
     with st.expander("How this is calculated, and what is assumed"):
         steps = a.manual_review_minutes
+        step_text = ", ".join(f"{k.replace('_', ' ')} {s.minutes:g} min" for k, s in steps.items())
         st.markdown(
             f"- **Saved by users** = hours per week per person × people × weeks live × hourly rate. Only approved tools count; the numbers are what the builder claimed.\n"
-            f"- **Review time saved** = what a manual review would take ({', '.join(f'{k.replace('_', ' ')} {s.minutes:g} min' for k, s in steps.items())} = **{a.manual_minutes:g} min**, at the reviewer's hourly rate) minus the time a person still spends: {a.with_gate_minutes.base:g} min plus {a.with_gate_minutes.per_finding_to_read:g} min per {a.findings_to_read_from}-or-above finding.\n"
+            f"- **Review time saved** = what a manual review would take ({step_text} = **{a.manual_minutes:g} min**, at the reviewer's hourly rate) minus the time a person still spends: {a.with_gate_minutes.base:g} min plus {a.with_gate_minutes.per_finding_to_read:g} min per {a.findings_to_read_from}-or-above finding.\n"
             f"- **Duplicate builds flagged** = the compare agent said *reuse it* and the tool was not approved: {a.duplicate_build_hours:g} build hours at the builder's rate, counted once.\n"
             f"- **Net value** = saved by users + review time saved + duplicates − AI cost (USD × {a.usd_to_chf:g}; only where a price is set).\n"
-            f"- **Rates (CHF/hour):** " + ", ".join(f"{k} {v:g}" for k, v in a.rates_chf_per_hour.items()) + ". A builder's own rate is at least CHF 50.\n"
-            f"- **These are placeholders**, in `data/value_assumptions.json`: confirm the rates with Finance/HR and replace the review times with measured ones before quoting a figure."
+            "- **Rates (CHF/hour):** " + ", ".join(f"{k} {v:g}" for k, v in a.rates_chf_per_hour.items()) + ". A builder's own rate is at least CHF 50.\n"
+            "- **These are placeholders**, in `data/value_assumptions.json`: confirm the rates with Finance/HR and replace the review times with measured ones before quoting a figure."
         )
 
 

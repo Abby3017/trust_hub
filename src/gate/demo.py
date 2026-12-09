@@ -1,6 +1,5 @@
 """Sample data and scripted state for the recorded demo. Usage and fork numbers here are SAMPLE data, not measurements."""
 import io
-import json
 import tempfile
 import zipfile
 from collections.abc import Iterator
