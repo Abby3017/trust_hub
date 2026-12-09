@@ -1,0 +1,24 @@
+{
+  "findings": [
+    {
+      "kind": "purpose_mismatch",
+      "severity": 2,
+      "claim": "Lists the documents added to the project SharePoint site this week.",
+      "actual": "Requests documents from a “recent” endpoint without specifying or enforcing a weekly date range.",
+      "citation": {
+        "location": "main.py:5",
+        "quote": "    return requests.get(\"https://sharepoint.northwind.example/api/documents/recent\", timeout=10).json()",
+        "reported_location": null
+      },
+      "evidence": []
+    }
+  ],
+  "layer": "openai-review",
+  "model": "gpt-6-luna",
+  "input_tokens": 871,
+  "output_tokens": 441,
+  "cost_usd": 0.000308,
+  "cache_hit": false,
+  "tool_calls": [],
+  "prompt_version": "review-v2"
+}

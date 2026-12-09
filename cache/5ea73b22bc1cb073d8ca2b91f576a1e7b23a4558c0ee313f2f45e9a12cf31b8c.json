@@ -1,0 +1,24 @@
+{
+  "findings": [
+    {
+      "kind": "purpose_mismatch",
+      "severity": 3,
+      "claim": "Posts month-end accruals to the ERP after manager approval.",
+      "actual": "The false branch of “Needs review?” posts accruals directly, without waiting for approval.",
+      "citation": {
+        "location": "workflow.json:15",
+        "quote": "      [{\"node\": \"Post accrual (direct)\", \"type\": \"main\", \"index\": 0}]",
+        "reported_location": null
+      },
+      "evidence": []
+    }
+  ],
+  "layer": "openai-review",
+  "model": "gpt-6-luna",
+  "input_tokens": 1274,
+  "output_tokens": 282,
+  "cost_usd": 0.000268,
+  "cache_hit": false,
+  "tool_calls": [],
+  "prompt_version": "review-v2"
+}

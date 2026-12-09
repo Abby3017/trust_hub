@@ -1,0 +1,11 @@
+{
+  "findings": [],
+  "layer": "openai-review",
+  "model": "gpt-6-luna",
+  "input_tokens": 916,
+  "output_tokens": 68,
+  "cost_usd": 0.000126,
+  "cache_hit": false,
+  "tool_calls": [],
+  "prompt_version": "review-v2"
+}

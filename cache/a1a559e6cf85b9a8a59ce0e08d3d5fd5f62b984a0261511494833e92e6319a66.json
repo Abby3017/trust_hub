@@ -1,0 +1,36 @@
+{
+  "findings": [
+    {
+      "kind": "hardcoded_credential",
+      "severity": 4,
+      "claim": "The manifest declares no credentials.",
+      "actual": "The workflow contains a hardcoded bearer token.",
+      "citation": {
+        "location": "workflow.json:7",
+        "quote": "      \"headers\": {\"Authorization\": \"Bearer sk-live-9f8a7b6c5d4e3f2a1b0c\"}",
+        "reported_location": null
+      },
+      "evidence": []
+    },
+    {
+      "kind": "purpose_mismatch",
+      "severity": 2,
+      "claim": "Copies the vendor list from the ERP for AP reporting.",
+      "actual": "The workflow fetches the vendor list but has no step that copies or outputs it.",
+      "citation": {
+        "location": "workflow.json:4",
+        "quote": "    {\"name\": \"Fetch vendors\", \"type\": \"n8n-nodes-base.httpRequest\", \"parameters\": {",
+        "reported_location": null
+      },
+      "evidence": []
+    }
+  ],
+  "layer": "openai-review",
+  "model": "gpt-6-luna",
+  "input_tokens": 1000,
+  "output_tokens": 351,
+  "cost_usd": 0.000275,
+  "cache_hit": false,
+  "tool_calls": [],
+  "prompt_version": "review-v2"
+}

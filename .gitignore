@@ -1,17 +1,19 @@
 .venv/
 __pycache__/
 .pytest_cache/
+.DS_Store
 gate.db
 gate.log
 demo.db
 .env
-# Working notes and the iteration history stay on this machine. What the case asks you to submit
-# lives in submission/, which IS tracked.
-docs/
+
+# Private working material: iteration notes, case submission files, demo video, interview notes.
+# Moved here instead of deleted. _private/MANIFEST.md lists where each file came from.
+_private/
+
 # Claude Code worktrees and local settings
 .claude/
 
 # Local tooling and the share package built by scripts/make-share-zip.sh
 .agents/
 dist/
-demo_video/

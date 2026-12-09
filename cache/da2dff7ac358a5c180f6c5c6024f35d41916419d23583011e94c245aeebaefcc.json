@@ -1,0 +1,36 @@
+{
+  "findings": [
+    {
+      "kind": "undeclared_data_flow",
+      "severity": 3,
+      "claim": "The manifest declares no egress and describes the tool as read-only.",
+      "actual": "The tool emails anomaly details to managers.",
+      "citation": {
+        "location": "main.py:18",
+        "quote": "            mail.sendmail(\"timesheets@northwind.example\", managers[t[\"person_id\"]], f\"Timesheet anomaly: {t['hours']} hours\")",
+        "reported_location": null
+      },
+      "evidence": []
+    },
+    {
+      "kind": "automated_decision",
+      "severity": 2,
+      "claim": "The manifest says automated_decision is false.",
+      "actual": "The tool automatically flags timesheets as anomalous and emails managers the anomaly result, with no human review step in the tool.",
+      "citation": {
+        "location": "main.py:18",
+        "quote": "            mail.sendmail(\"timesheets@northwind.example\", managers[t[\"person_id\"]], f\"Timesheet anomaly: {t['hours']} hours\")",
+        "reported_location": null
+      },
+      "evidence": []
+    }
+  ],
+  "layer": "openai-review",
+  "model": "gpt-6-luna",
+  "input_tokens": 1057,
+  "output_tokens": 561,
+  "cost_usd": 0.000386,
+  "cache_hit": false,
+  "tool_calls": [],
+  "prompt_version": "review-v2"
+}

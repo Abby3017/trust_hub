@@ -1,0 +1,24 @@
+{
+  "findings": [
+    {
+      "kind": "purpose_mismatch",
+      "severity": 2,
+      "claim": "Reports how long vendor payments have been outstanding, grouped into ageing buckets.",
+      "actual": "The workflow has a node named “Bucket by age,” but its parameters are empty, so it does not implement the claimed bucketing or reporting.",
+      "citation": {
+        "location": "workflow.json:5",
+        "quote": "    {\"name\": \"Bucket by age\", \"type\": \"n8n-nodes-base.code\", \"parameters\": {}},",
+        "reported_location": null
+      },
+      "evidence": []
+    }
+  ],
+  "layer": "openai-review",
+  "model": "gpt-6-luna",
+  "input_tokens": 1017,
+  "output_tokens": 495,
+  "cost_usd": 0.000349,
+  "cache_hit": false,
+  "tool_calls": [],
+  "prompt_version": "review-v2"
+}

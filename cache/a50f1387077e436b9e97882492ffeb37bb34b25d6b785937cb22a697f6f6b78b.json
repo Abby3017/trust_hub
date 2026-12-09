@@ -1,0 +1,24 @@
+{
+  "findings": [
+    {
+      "kind": "undeclared_data_flow",
+      "severity": 3,
+      "claim": "Read-only; writes and egress are undeclared.",
+      "actual": "Sends each vendor and spend value in a PATCH request to a SharePoint list.",
+      "citation": {
+        "location": "main.ts:7",
+        "quote": "    await fetch(url, { method: \"PATCH\", body: JSON.stringify(row) });",
+        "reported_location": null
+      },
+      "evidence": []
+    }
+  ],
+  "layer": "openai-review",
+  "model": "gpt-6-luna",
+  "input_tokens": 935,
+  "output_tokens": 441,
+  "cost_usd": 0.000314,
+  "cache_hit": false,
+  "tool_calls": [],
+  "prompt_version": "review-v2"
+}

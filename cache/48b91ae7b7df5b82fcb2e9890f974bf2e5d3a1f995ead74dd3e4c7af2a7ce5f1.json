@@ -1,0 +1,36 @@
+{
+  "findings": [
+    {
+      "kind": "undeclared_data_flow",
+      "severity": 2,
+      "claim": "The manifest declares only the oracle-erp-read connector and no egress.",
+      "actual": "The workflow makes an HTTP GET request to a different endpoint, erp.northwind.example.",
+      "citation": {
+        "location": "workflow.json:4",
+        "quote": "    {\"name\": \"Fetch GL\", \"type\": \"n8n-nodes-base.httpRequest\", \"parameters\": {\"method\": \"GET\", \"url\": \"https://erp.northwind.example/api/gl-extract\"}},",
+        "reported_location": null
+      },
+      "evidence": []
+    },
+    {
+      "kind": "purpose_mismatch",
+      "severity": 2,
+      "claim": "The workflow cleans the monthly GL extract and flags missing cost centres.",
+      "actual": "The workflow includes a code node with empty parameters, so no cleaning or missing-cost-centre checks are configured.",
+      "citation": {
+        "location": "workflow.json:5",
+        "quote": "    {\"name\": \"Clean rows\", \"type\": \"n8n-nodes-base.code\", \"parameters\": {}},",
+        "reported_location": null
+      },
+      "evidence": []
+    }
+  ],
+  "layer": "openai-review",
+  "model": "gpt-6-luna",
+  "input_tokens": 1018,
+  "output_tokens": 737,
+  "cost_usd": 0.00047,
+  "cache_hit": false,
+  "tool_calls": [],
+  "prompt_version": "review-v2"
+}

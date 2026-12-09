@@ -1,0 +1,24 @@
+{
+  "findings": [
+    {
+      "kind": "purpose_mismatch",
+      "severity": 2,
+      "claim": "Cleans the monthly general ledger extract and flags rows with a missing cost centre.",
+      "actual": "The workflow fetches the extract, but the normalisation and flagging nodes have empty parameters, so no cleaning or flagging is configured.",
+      "citation": {
+        "location": "workflow.json:6",
+        "quote": "    {\"name\": \"Flag missing cost centre\", \"type\": \"n8n-nodes-base.code\", \"parameters\": {}}",
+        "reported_location": null
+      },
+      "evidence": []
+    }
+  ],
+  "layer": "openai-review",
+  "model": "gpt-6-luna",
+  "input_tokens": 1095,
+  "output_tokens": 524,
+  "cost_usd": 0.000371,
+  "cache_hit": false,
+  "tool_calls": [],
+  "prompt_version": "review-v2"
+}
