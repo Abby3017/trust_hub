@@ -58,6 +58,9 @@ class EvalRow(BaseModel):
     ai_cached: bool = False
     ai_tokens: int = 0
     ai_cost_usd: float | None = None
+    ai_corrected: int = 0  # verified findings whose line number the model got wrong
+    ai_unproven: int = 0  # findings dropped because the tool call they cite was never made or does not reproduce
+    ai_tool_calls: int = 0  # tool calls the reviewer made
     total_ms: float
     layer_ms: dict[str, float]
 
@@ -76,6 +79,30 @@ class EvalRow(BaseModel):
     @property
     def should_block(self) -> bool:
         return self.expected_tier == "Blocked"
+
+    @property
+    def ai_is_model(self) -> bool:
+        """True when a real model answered (live or replayed from cache). The mock reviewer's canned findings, with its planted bad citation, say nothing about a model."""
+        return bool(self.ai_layer) and not self.ai_layer.startswith("mock")
+
+
+class AiQuality(BaseModel):
+    """What happened to the findings a real model proposed. proposed = verified + dropped + unproven."""
+
+    tools: int
+    verified: int
+    dropped: int
+    unproven: int
+    corrected: int
+    tool_calls: int
+
+    @property
+    def proposed(self) -> int:
+        return self.verified + self.dropped + self.unproven
+
+    @property
+    def drop_rate(self) -> float:
+        return self.dropped / self.proposed if self.proposed else 0.0
 
 
 class EvalReport(BaseModel):
@@ -108,6 +135,21 @@ class EvalReport(BaseModel):
     @property
     def ai_totals(self) -> tuple[int, int]:
         return sum(r.ai_verified for r in self.rows), sum(r.ai_dropped for r in self.rows)
+
+    @property
+    def ai_quality(self) -> "AiQuality | None":
+        """How often the model's findings survive verification. Only real-model rows count; None when there are none."""
+        rows = [r for r in self.rows if r.ai_is_model]
+        if not rows:
+            return None
+        return AiQuality(
+            tools=len(rows),
+            verified=sum(r.ai_verified for r in rows),
+            dropped=sum(r.ai_dropped for r in rows),
+            unproven=sum(r.ai_unproven for r in rows),
+            corrected=sum(r.ai_corrected for r in rows),
+            tool_calls=sum(r.ai_tool_calls for r in rows),
+        )
 
     @property
     def reviewers(self) -> str:
@@ -144,6 +186,18 @@ class EvalReport(BaseModel):
     def failures(self) -> list[EvalRow]:
         return [r for r in self.rows if not r.ok]
 
+    def _quality_lines(self) -> list[tuple[str, str]]:
+        q = self.ai_quality
+        if q is None:
+            return [("AI findings lost in verification (real model)", "n/a: no real-model answers in this run")]
+        return [
+            ("AI findings proposed (real model)", f"{q.proposed} across {q.tools} tools"),
+            ("AI drop rate: quote not in the tool", f"{q.dropped}/{q.proposed} = {q.drop_rate:.0%}" if q.proposed else "n/a"),
+            ("AI findings with a corrected line number", f"{q.corrected}/{q.verified}" if q.verified else "n/a"),
+            ("AI findings lost: tool evidence not reproduced", str(q.unproven)),
+            ("AI tool calls made", str(q.tool_calls)),
+        ]
+
     def scorecard(self) -> list[tuple[str, str]]:
         caught, should = self.blocking
         regions_ok, regions_n = self.region_checks
@@ -157,6 +211,7 @@ class EvalReport(BaseModel):
             ("Country-law status correct", f"{regions_ok}/{regions_n}"),
             ("Duplicate match correct", f"{dup_ok}/{dup_n}"),
             ("AI citations verified / dropped", f"{verified} / {dropped}"),
+            *self._quality_lines(),
             ("AI reviewer", self.reviewers),
             ("AI review cost", self.ai_cost),
             ("Total time", f"{self.total_ms} ms"),
@@ -206,6 +261,9 @@ def _row(name: str, label: Label, result: CheckResult, ms: float) -> EvalRow:
         ai_cached=result.ai.cached if result.ai else False,
         ai_tokens=result.ai.tokens if result.ai else 0,
         ai_cost_usd=result.ai.cost_usd if result.ai else None,
+        ai_corrected=result.ai.corrected if result.ai else 0,
+        ai_unproven=result.ai.unproven if result.ai else 0,
+        ai_tool_calls=result.ai.tools if result.ai else 0,
         total_ms=round(ms, 1),
         layer_ms={s.layer: s.duration_ms for s in result.layers},
     )

@@ -12,7 +12,7 @@
 - **A deterministic core with a verified AI on top.** Scanners and rule packs set the blocking decisions. An LLM reviews claim versus code, but a finding is kept only if its quote really appears in the file; cited tool calls are replayed; and the AI can only ever *tighten* two manifest fields.
 - **Law and policy as reviewable data.** EU GDPR, UK GDPR, a US baseline and company/team policy are YAML packs with a `draft` or `approved` status and a named reviewer, not prompts.
 - **Four cooperating agents with narrow jobs.** Review, compare (find reuse), fix (explain how to repair) and a judge that audits the others for staying in scope. None of the advisory ones can change a decision.
-- **Reproducible and measured.** AI answers replay offline from a committed cache; `gate eval` grades a labelled set and reports its open failure instead of hiding it.
+- **Reproducible and measured.** AI answers replay offline from a committed cache; `gate eval` grades a labelled set, reports how often the real model's findings are dropped, compares setups in an ablation matrix, and shows its open failure instead of hiding it.
 
 ```mermaid
 flowchart LR
@@ -43,7 +43,7 @@ In the sidebar choose **Builder** or **Manager**, then a person:
 2. **ravi.p** (Builder): upload `demo_uploads/3-bad-python-ravi/`. It is blocked, and every finding shows the line, the rule, and the law or policy behind it.
 3. **priya.n** (Manager): open the review queue and the *Value* tab.
 
-From the terminal: `uv run gate --offline check demo_uploads/3-bad-python-ravi` and `uv run gate --offline eval`.
+From the terminal: `uv run gate --offline check demo_uploads/3-bad-python-ravi`, `uv run gate --offline eval`, and `uv run gate --offline eval --matrix` (compare reviewer setups side by side).
 More options: `scripts/run.sh --port 8600`, `--reset` (rebuild demo data), `--live` (real OpenAI calls); `scripts/test.sh` (unit tests), `scripts/test.sh --e2e` (browser tests).
 
 ## Results on the bundled labelled set
@@ -52,7 +52,7 @@ More options: `scripts/run.sh --port 8600`, `--reset` (rebuild demo data), `--li
 | Tier correct | 8 of 9 |
 | Blocking cases caught | 6 of 6 |
 | Country-law status correct | 3 of 3 |
-| AI citations verified / dropped | 13 / 1 |
+| AI citations verified / dropped | 13 / 1 (one run on 9 tools: a datapoint, not a rate) |
 | Open failure | `s4-timesheet-anomaly`: label says Tier 2, the live model blocks it. Kept as a failing case on purpose. |
 
 Nine mock tools is enough to catch regressions, not to claim accuracy. See [evaluation](docs/engineering/evaluation.md).

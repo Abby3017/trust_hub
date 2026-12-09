@@ -10,6 +10,8 @@ from gate.demo import load_mock, reset_demo, usage_from
 from gate.agents.runner import make_runner
 from gate.errors import GateError
 from gate.eval import run_eval
+from gate.matrix import default_models, run_matrix, variants
+from gate.matrix import to_markdown as matrix_markdown
 from gate import tracing
 from gate.llm_review import PROMPT_NAME, PROMPT_VERSION, SYSTEM_PROMPT, TOOLS_NOTE, TOOLS_PROMPT_VERSION, make_reviewer, review_label
 from gate.models import Decision, Finding, Manifest, Severity, SimilarTool, SimilarVerdict
@@ -184,6 +186,10 @@ def _parser() -> argparse.ArgumentParser:
     ev = sub.add_parser("eval", help="grade every submission against labels.json and write a report")
     ev.add_argument("--out", type=Path, default=Path("eval_report.md"))
     ev.add_argument("--trace", nargs="?", const="", metavar="RUN_NAME", help="also record this eval as a named Langfuse run (default name: model-promptversion-date)")
+    ev.add_argument("--matrix", action="store_true", help="compare reviewer setups (model x tools on or off) in one table; replays the cache, never calls a model unless --live")
+    ev.add_argument("--models", help="with --matrix: comma-separated model names (default: GATE_REVIEW_MODEL or the built-in default)")
+    ev.add_argument("--tools", choices=["off", "on", "both"], default="both", help="with --matrix: which tool settings to compare")
+    ev.add_argument("--live", action="store_true", help="with --matrix: call the model for answers missing from the cache (costs money; ignored with --offline)")
     like = sub.add_parser("like", help="a colleague likes an approved tool (--undo takes it back)")
     like.add_argument("id")
     like.add_argument("--by", required=True)
@@ -242,6 +248,12 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "review":
             service.review(args.id, args.outcome, args.by, args.comment)
             print(f"{args.id}: {args.outcome}")
+        elif args.command == "eval" and args.matrix:
+            models = [m.strip() for m in args.models.split(",") if m.strip()] if args.models else default_models()
+            text = matrix_markdown(run_matrix(args.data, variants(models, args.tools), live=args.live and not args.offline))
+            args.out.write_text(text)
+            print(text)
+            print(f"Written to {args.out}")
         elif args.command == "eval":
             run_name = None if args.trace is None else (args.trace or f"{review_label(offline=args.offline)}-{datetime.now():%Y%m%d-%H%M}")
             report = run_eval(args.data, reviewer=reviewer, trace_run=run_name, trace_metadata={"reviewer": review_label(offline=args.offline), "prompt_version": PROMPT_VERSION})

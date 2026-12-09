@@ -24,8 +24,13 @@ uv run gate eval                    # uses OpenAI if a key is set (costs money)
 ## The open failure: `s4-timesheet-anomaly`
 Expected Tier 2, actual Blocked. The live model rated "emails anomaly details to managers" as a High undeclared data flow, which blocks. An earlier recorded answer rated it lower. This is the kind of disagreement the evaluation exists to surface. The label stays; whether the tool should block is a policy question for a human, and the case shows why the severity the model picks is the weakest link (see [ADR 0002](decisions/0002-quote-verification-and-evidence-replay.md)).
 
-## What "dropped" does and does not tell you
-One AI finding was dropped (its quote was not in the file). That is one real-model observation on one run: **not a rate**. Earlier logs show many "drops", but all were one deliberately planted bad citation used to test the verifier. A real rate needs a larger labelled set run live per model; that is the next measurement ([roadmap](../product/roadmap.md)).
+## Measuring how often the model cites code that is not there
+The scorecard separates the **real model** from the **mock reviewer**. The mock plants one bad citation on purpose to test the verifier, so it is excluded from every rate. For real-model answers (live or replayed from the cache) `gate eval` reports:
+- findings proposed (verified + dropped + unproven) and the **drop rate**: the quote was not in the tool;
+- findings whose line number had to be corrected (the quote was right, the number wrong);
+- findings lost because a cited tool call was not reproduced, and the number of tool calls made.
+
+Latest committed run: 14 proposed, 1 dropped (7%), 0 line corrections, across 9 tools. That is one run on a tiny set: **a datapoint, not a rate**. Earlier logs show many "drops", but all were the one planted citation. A trustworthy rate needs a larger labelled set run live per model.
 
 ## Known limitations
 - The secret and code scanners are regex stand-ins; they see only literal URLs written on the call line.
@@ -34,5 +39,15 @@ One AI finding was dropped (its quote was not in the file). That is one real-mod
 - No sandbox run, so real network behaviour is never observed.
 - The labelled set is 9 tools: enough to catch regressions, not to claim accuracy.
 
-## Planned
-An ablation matrix (model by prompt version by tools on or off) printing accuracy, tokens, latency and tool calls side by side, so a model change can be tested for whether a prompt, context or tool is still needed.
+## Ablation matrix: did a change help, and is a piece still needed?
+```bash
+uv run gate --offline eval --matrix                          # replay only, free
+uv run gate eval --matrix --models modelA,modelB --tools both --live   # fills missing answers; costs money
+```
+One full evaluation per setup (model by tools off or on, which also selects prompt version `review-v2` or `review-v3`), one row each: tiers, blocking cases caught, law status, findings proposed and dropped, line corrections, tool calls, tokens, cost and time. The method is the usual ablation: change one thing, re-run the same labelled set, and keep the piece only if the lighter row scores clearly worse. A tool is a candidate to remove when accuracy is unchanged and tool calls cost tokens and time.
+
+Two safeguards:
+- **Never spends money by accident.** Without `--live` it only replays the cache, even if a key is set.
+- **Never shows a fake score.** A setup whose answers are not all in the cache would silently fall back to the mock reviewer, so it is printed as *incomplete* with the reason, not as a number.
+
+Offline today, the default model with tools off is complete (8 of 9 tiers, 14 proposed, 1 dropped) and tools on is incomplete because that variant has not been run live. With only 9 tools, differences of one tier or one finding are noise; grow the labelled set before drawing conclusions.

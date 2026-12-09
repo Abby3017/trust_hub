@@ -10,10 +10,11 @@
 - Duplicate check, compare agent, fix agent, scope-auditing judge agent
 - Human review with logged severity changes; audit log; Langfuse tracing; value dashboard
 - Offline-first replay from a committed cache; evaluation against labelled submissions
+- Ablation matrix (`gate eval --matrix`): model by tools on or off, side by side, replay-only unless `--live`
+- A real-model drop-rate report in `gate eval` that excludes the mock reviewer
 
 ## Next (in progress on the `showcase` branch)
-- Ablation matrix: compare model, prompt version and tools on or off in one table
-- A measured, per-model rate of dropped AI citations on a larger labelled set
+- Run the matrix live on more than one model and grow the labelled set, so the drop rate and ablation results mean something
 - Behaviour-tag prototype: the LLM tags what code does from a closed vocabulary; law-pack rules apply the law to the tags; a "Not verified" status when nothing can confirm or deny
 
 ## Later (designed, not built)
