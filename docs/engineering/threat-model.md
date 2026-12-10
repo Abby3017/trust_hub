@@ -14,6 +14,8 @@
 | T8 | **Out-of-date or unsigned law** | Packs are data with `draft` or `approved`; approval requires a named reviewer and date; each finding shows pack status; a source check can re-fetch each cited page | All packs are drafts today |
 | T9 | **Data leaving to an LLM** | Only the manifest and tool files are sent; the builder's savings claim is excluded; company data is never sent | Tool files themselves may contain sensitive text; needs an approved in-region endpoint |
 | T10 | **Reviewer overrides abused** | Severity changes need a reason, are logged, and cannot approve a blocked tool by themselves | A reviewer can lower a High to Medium; the log makes it auditable, not impossible |
+| T11 | **Declared region differs from where the code connects** | Hosts and databases are read from the code; region from hostname, DNS plus cloud IP ranges; EU-06 and UK-06 block the region; an unknown region is Not verified | An address built at run time, a CDN or another provider is unknown; DNS shows the resolver which names were asked |
+| T12 | **Missed or invented behaviour tags** | Quote check; closed vocabulary; tags can only tighten; partial reads shown as Not verified | Measured on 7 labelled tools: precision 60%, recall 71%, so a missed tag is still a false pass |
 
 ## Not covered
 Sandboxed observation of real behaviour, supply-chain risk in a tool's dependencies, authentication and authorisation (identity is a mock sidebar choice), multi-tenant isolation.

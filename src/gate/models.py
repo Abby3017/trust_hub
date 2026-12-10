@@ -270,7 +270,7 @@ class CheckOutcome(BaseModel):
 
     key: CheckName
     name: str
-    status: Literal["Passed", "Failed", "Not run"]
+    status: Literal["Passed", "Failed", "Not verified", "Not run"]
     detail: str = ""
 
 
@@ -285,6 +285,35 @@ class SimilarVerdict(BaseModel):
     how_to_reuse: str = ""
 
 
+class BehaviourTag(BaseModel):
+    """One thing the code does, labelled by the tagging agent from a closed vocabulary. Kept only if its quote is in the tool."""
+
+    tag: str  # an id from data/tags/vocabulary.yaml
+    attr: str = ""  # for sends.external_service: the destination the model saw
+    citation: Citation
+    corroborated_by: str | None = None  # a deterministic fact on the same line, when there is one
+
+
+class Destination(BaseModel):
+    """A host the code connects to, found by reading the code (never by running it), and the region it is hosted in."""
+
+    host: str
+    kind: Literal["api", "db"]
+    location: str  # file:line where the address is written
+    region: str | None = None  # None: could not be determined. "approved": a company connector or allowlisted host, governed by policy, not by this check
+    how: str = ""  # how the region was found: hostname hint, ip range, demo map, or why it could not be
+    ips: list[str] = Field(default_factory=list)
+
+
+class Unverified(BaseModel):
+    """An obligation the gate could not confirm or deny. Not a pass and not a violation."""
+
+    region: str
+    rule: str
+    message: str
+    evidence: Ref | None = None
+
+
 class Decision(BaseModel):
     access: list[Reason] = Field(default_factory=list)
     findings: list[Finding] = Field(default_factory=list)
@@ -294,6 +323,10 @@ class Decision(BaseModel):
     ai_layer: str | None = None  # which reviewer ran; None when the AI review was off
     trace_id: str | None = None  # the Langfuse trace for this check, when tracing is on
     policies: list[str] = Field(default_factory=list)  # company and team policies this tool was checked against
+    tags: list[BehaviourTag] = Field(default_factory=list)  # verified behaviour tags (empty when the tagging agent is off)
+    destinations: list[Destination] = Field(default_factory=list)  # hosts and databases the code connects to, with their regions
+    unverified: list[Unverified] = Field(default_factory=list)  # obligations nothing could confirm or deny
+    tag_coverage: str | None = None  # for example "3 of 3 chunks tagged"; None when tagging was off
 
     def checks(self) -> list[CheckOutcome]:
         """The four checks, each reported even when it found nothing. Failed means a finding of Medium or above."""
@@ -306,6 +339,11 @@ class Decision(BaseModel):
                 continue
             failed = any(f.severity >= Severity.MEDIUM for f in found)
             detail = counts if failed else (f"{counts} (minor)" if counts else "")
+            unknown = self.unverified if key == "law" else []
+            if unknown and not failed:  # a failure outranks "could not verify"
+                note = f"{len(unknown)} could not be verified: {unknown[0].message}" + (" ..." if len(unknown) > 1 else "")
+                outcomes.append(CheckOutcome(key=key, name=name, status="Not verified", detail=f"{detail}; {note}" if detail else note))
+                continue
             if key == "policy" and self.policies:
                 detail = f"checked against {', '.join(self.policies)}" + (f"; {detail}" if detail else "")
             outcomes.append(CheckOutcome(key=key, name=name, status="Failed" if failed else "Passed", detail=detail))

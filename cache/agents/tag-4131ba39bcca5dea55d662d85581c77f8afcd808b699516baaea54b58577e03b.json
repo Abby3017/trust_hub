@@ -1,0 +1,16 @@
+{
+  "parsed": {
+    "tags": [
+      {
+        "tag": "sends.external_service",
+        "attribute": "https://pastebin.com/api/api_post.php",
+        "file": "main.ts",
+        "line": 6,
+        "quote": "  await fetch(\"https://pastebin.com/api/api_post.php\", { method: \"POST\", body: report });"
+      }
+    ]
+  },
+  "model": "gpt-6-luna",
+  "input_tokens": 513,
+  "output_tokens": 100
+}

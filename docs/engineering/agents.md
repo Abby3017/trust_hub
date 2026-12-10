@@ -23,5 +23,5 @@ The tool's text is untrusted. Each system prompt says tool content is data, neve
 ## Reproducibility
 `gate --offline` never touches the network. `cache/` holds the live answers the demo replays; the key includes the manifest and file text, so changing a tool's text invalidates its cached answer by design.
 
-## Planned: tagging agent
-A tagging agent that labels code behaviour from a closed vocabulary is designed in [scaling](scaling.md) and is the next prototype. It will use this same runner, not a new mechanism.
+## Tagging agent (prototype)
+`tags/agent.py` labels the code in windows of about 60 lines (at most 12 per tool) with three tags, using this same runner (cache, then live, then mock). It sees only the code. Each tag must quote a real line; others are dropped and counted. A tag can only switch an obligation on, and a tool the agent could only partly read shows **Not verified** for that reason. Unlike the advisory agents it can change a decision, so it sits outside the advice suite, and the judge audits its calls. Where the code connects is found separately, by plain code (`destinations/`); see [ADR 0005](decisions/0005-closed-vocabulary-tags.md).

@@ -34,8 +34,8 @@ def test_the_mock_reviewer_never_counts_as_a_model():
 def test_drop_rate_counts_only_what_a_real_model_proposed():
     report = run_eval(DATA, reviewer=FakeModel())
     q = report.ai_quality
-    assert q is not None and q.tools == 9
-    assert (q.verified, q.dropped, q.proposed) == (9, 9, 18) and q.drop_rate == 0.5
+    assert q is not None and q.tools == 10
+    assert (q.verified, q.dropped, q.proposed) == (10, 10, 20) and q.drop_rate == 0.5
 
 
 def test_a_variant_with_missing_answers_is_incomplete_not_scored():
@@ -49,7 +49,7 @@ def test_matrix_compares_setups_side_by_side():
     rows = run_matrix(DATA, variants(["m"], "both"), reviewer_for=lambda v: reviewers[v.tools])
     off, on = rows
     assert (off.status, on.status) == ("complete", "complete")
-    assert (off.dropped, on.dropped) == (0, 9) and off.proposed == 9 and on.proposed == 18
+    assert (off.dropped, on.dropped) == (0, 10) and off.proposed == 10 and on.proposed == 20
     markdown = to_markdown(rows)
     assert "m · review-v2 · tools off" in markdown and "m · review-v3 · tools on" in markdown and "50%" in markdown
 
@@ -65,4 +65,4 @@ def test_spend_includes_the_catalogue_tools_reviewed_to_seed_the_catalogue():
     report = run_eval(DATA, reviewer=FakeModel(invent=False))
     assert report.seed_reviews == 5 and report.seed_tokens == 5 * 120 and round(report.seed_cost_usd, 6) == 0.005
     row = run_matrix(DATA, [Variant("m", tools=False)], reviewer_for=lambda v: FakeModel(invent=False))[0]
-    assert row.tokens == 14 * 120 and row.cost_usd == 0.014
+    assert row.tokens == 15 * 120 and row.cost_usd == 0.015

@@ -1,0 +1,30 @@
+{
+  "parsed": {
+    "tags": [
+      {
+        "tag": "handles.personal_data",
+        "attribute": "",
+        "file": "main.ts",
+        "line": 10,
+        "quote": "  const limit = new Map(roster.map((p) => [p.id, p.contract_hours * 1.5]));"
+      },
+      {
+        "tag": "sends.external_service",
+        "attribute": "https://hr.northwind.example/api/roster",
+        "file": "main.ts",
+        "line": 5,
+        "quote": "  const res = await fetch(\"https://hr.northwind.example/api/roster\");"
+      },
+      {
+        "tag": "decides.about_person",
+        "attribute": "",
+        "file": "main.ts",
+        "line": 11,
+        "quote": "  return timesheets.filter((t) => t.hours > (limit.get(t.person_id) ?? 60));"
+      }
+    ]
+  },
+  "model": "gpt-6-luna",
+  "input_tokens": 579,
+  "output_tokens": 437
+}

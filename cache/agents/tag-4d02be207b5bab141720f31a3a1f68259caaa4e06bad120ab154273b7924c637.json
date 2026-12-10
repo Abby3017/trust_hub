@@ -1,0 +1,16 @@
+{
+  "parsed": {
+    "tags": [
+      {
+        "tag": "sends.external_service",
+        "attribute": "url",
+        "file": "main.ts",
+        "line": 7,
+        "quote": "  await fetch(url, { method: \"PATCH\", body: JSON.stringify(row) });"
+      }
+    ]
+  },
+  "model": "gpt-6-luna",
+  "input_tokens": 525,
+  "output_tokens": 263
+}

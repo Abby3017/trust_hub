@@ -8,8 +8,8 @@ def test_check_records_submitted_then_checked_with_layer_timings(parts):
     service, _, audit = parts
     result = service.check(SUBMISSIONS / "s1-finance-gl-cleaner")
     events = audit.events(result.id)
-    assert [e["event"] for e in events] == ["submitted", "value_declared", "checked"]  # S1 declares what it saves
-    checked = events[2]["payload"]
+    assert [e["event"] for e in events] == ["submitted", "value_declared", "tags_verified", "destinations_found", "checked"]  # S1 declares what it saves
+    checked = events[4]["payload"]
     assert checked["tier"] == "Tier 1" and checked["total_ms"] >= 0
     assert {layer["layer"] for layer in checked["layers"]} == {"mock-gitleaks", "workflow-walker", "mock-ai-review"}
 

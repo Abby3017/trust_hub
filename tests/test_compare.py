@@ -18,7 +18,7 @@ def live_service(tmp_path, answer):
     """A service whose compare agent is 'live' (a fake OpenAI), with the catalogue already seeded."""
     client = FakeStructured(parsed=answer)
     runner = AgentRunner(tmp_path / "cache", "test-model", None, True, client)
-    service, store, audit = build_service(DATA, ":memory:", agent_runner=runner)
+    service, store, audit = build_service(DATA, ":memory:", agent_runner=runner, tagging=False)
     service.seed(DATA / "catalogue_seed")
     client.calls.clear()  # only count the calls made for the tool under test
     return service, store, client
@@ -93,7 +93,7 @@ def test_the_comparison_is_logged_and_the_same_question_is_answered_from_the_cac
 
 def test_no_similar_tool_means_no_ai_call(tmp_path):
     client = FakeStructured()
-    service, _, _ = build_service(DATA, ":memory:", agent_runner=AgentRunner(tmp_path / "cache", "m", None, True, client))
+    service, _, _ = build_service(DATA, ":memory:", agent_runner=AgentRunner(tmp_path / "cache", "m", None, True, client), tagging=False)
     result = service.check(S1)  # an empty catalogue
     assert result.decision.compare == [] and client.calls == []
 

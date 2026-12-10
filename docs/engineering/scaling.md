@@ -14,7 +14,7 @@ Run the cheapest step first and the LLM last:
 
 Storage: Postgres with the graph as JSONB, a graph hash, a vector column and a systems array. A graph database is not needed while graphs are small and compared whole.
 
-## Behaviour tags for law and policy (designed; prototype next)
+## Behaviour tags for law and policy (prototype built; see ADR 0005)
 **Problem.** The country-law checks read only the manifest. The AI can correct two fields, but data location, transfer mechanism, lawful basis, retention and special categories are never checked against the code.
 
 **Why not put the law in the model's context.** Studies summarised in the project's research notes report plain LLMs scoring roughly 45 to 50 micro-F1 on a 300-scenario GDPR task and, for code-to-article linking, a best top-1 accuracy of about 21%. That is not auditable enough to decide a block, and a model gives no "version 2026-11-22 of the rule said X" trail.

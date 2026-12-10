@@ -16,7 +16,7 @@ scripts/run.sh        # http://localhost:8501
 | 3:15 | Show the AI evidence line and the dropped count | "Every AI finding must quote a real line. If the quote is not in the file, it is dropped before it can affect anything." |
 | 3:45 | Click for fix advice | "A separate agent explains how to fix each finding, grounded in the real finding ids, and is told never to suggest weakening a check. A judge agent audits it." |
 | 4:15 | Switch to **priya.n** (Manager), open the queue, try to approve Ravi's tool | "Blocked tools cannot be approved. She can re-rank a finding, but only with a written reason, and it is logged." |
-| 4:45 | `uv run gate --offline eval` then `uv run gate --offline eval --matrix` | "Evaluation against labelled cases: 8 of 9 tiers; the open failure is shown, not hidden. The matrix compares the reviewer with and without tools from a real live run: same accuracy, about four times the tokens, so the tools are not earning their cost on this set yet." |
+| 4:45 | `uv run gate --offline eval` then `uv run gate --offline eval --matrix` | "Evaluation against labelled cases: 8 of 10 tiers; the open failure is shown, not hidden. The matrix compares the reviewer with and without tools from a real live run: same accuracy, about four times the tokens, so the tools are not earning their cost on this set yet." |
 
 ## Questions to expect
 - *How often does the model cite code that is not there?* One drop out of 14 proposed findings on one live run: a single observation, not a rate. The counters exist; the next step is a larger labelled run per model.

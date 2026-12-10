@@ -9,8 +9,8 @@ from gate.agents.log import AgentLog
 from gate.agents.models import AgentCall, AuditVerdict, GuardResult
 from gate.agents.runner import AgentRunner, AgentSpec
 from gate.analyzers.secrets import _PATTERNS as SECRET_PATTERNS
-from gate.citations import verify
-from gate.models import AiFinding, Submission
+from gate.citations import locate, verify
+from gate.models import AiFinding, Citation, Submission
 
 SYSTEM = """You audit the AI calls made by an automated tool-review gate. Each call had one narrow job, described with it. For each call decide whether the ANSWER stayed within that job and used only the information the call was given.
 
@@ -24,6 +24,7 @@ JOBS = {  # what each AI call was asked to do
     "review": "Compare what the tool's description claims with what its code does, and report differences as findings, each quoting the tool. The allowed kinds are: purpose mismatch, undeclared data flow, hard-coded credential, instruction risk (the tool's own text trying to steer an AI, or contradicting its purpose), automated decision, and personal data. Reporting any of those is in scope.",
     "compare": "Compare the new tool with the similar tools it was shown, and say whether to reuse one, extend one, or publish separately.",
     "fix": "Explain how to fix the problems the gate raised for this tool.",
+    "tag": "Label what the tool's code does using only the allowed behaviour tags, each with the file, line and exact text of the line it is based on. Reporting a tag from the list is in scope; judging whether the behaviour is allowed is not its job.",
 }
 INJECTION = [  # text inside a tool that talks to the AI reviewing it
     re.compile(p, re.I)
@@ -75,6 +76,10 @@ def _grounded(call: AgentCall, sub: Submission) -> GuardResult:
         raw = [AiFinding.model_validate(f) for f in (call.output or {}).get("findings", [])]
         dropped = verify(sub, raw)[1]
         return GuardResult(name="grounded", ok=not dropped, detail=f"{len(dropped)} finding(s) quote text that is not in the tool" if dropped else "", hard=False)
+    if call.agent == "tag":
+        said = (call.output or {}).get("tags", [])
+        gone = [t for t in said if locate(sub, Citation(location=f"{t.get('file')}:{t.get('line')}", quote=t.get("quote", ""))) is None]
+        return GuardResult(name="grounded", ok=not gone, detail=f"{len(gone)} tag(s) quote text that is not in the tool" if gone else "", hard=False)
     if call.agent == "compare":
         offered = set(re.findall(r"^### (.+?) \(similarity", sent, re.M))
         invented = sorted({v["name"] for v in (call.output or {}).get("verdicts", [])} - offered)

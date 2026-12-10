@@ -128,6 +128,18 @@ def _print_decision(m: Manifest, d: Decision) -> None:
         print(f"  {n}. {check.name}: {check.status}" + (f" ({check.detail})" if check.detail else ""))
     for r in d.access:
         print(f"  - {r.tier.label}: {r.message}")
+    if d.destinations:
+        print("Where the code connects (read from the code, never run):")
+        for x in d.destinations:
+            print(f"  - {x.host} ({x.kind}) @ {x.location}: {x.region or 'unknown'}: {x.how}")
+    if d.tags or d.tag_coverage:
+        print(f"Behaviour tags ({d.tag_coverage or 'tagging off'}):")
+        for t in d.tags:
+            print(f"  - {t.tag}{f' [{t.attr}]' if t.attr else ''} @ {t.citation.location}" + (f"  ({t.corroborated_by})" if t.corroborated_by else "  (model only)"))
+    if d.unverified:
+        print("Could not be verified:")
+        for u in d.unverified:
+            print(f"  - [{u.rule}] {u.region.upper()}: {u.message}")
     general = sorted((f for f in d.findings if f.region is None), key=lambda f: -f.severity)
     if general:
         print("Findings (High and above block):")
@@ -213,7 +225,7 @@ def main(argv: list[str] | None = None) -> int:
     load_dotenv()  # OPENAI_API_KEY and friends from .env
     configure(args.log_file)
     reviewer = make_reviewer(args.data, offline=args.offline)
-    service, store, audit = build_service(args.data, args.db, reviewer=reviewer, agent_runner=make_runner(args.data, offline=args.offline))
+    service, store, audit = build_service(args.data, args.db, reviewer=reviewer, agent_runner=make_runner(args.data, offline=args.offline), live_dns=not args.offline)
     try:
         if args.command == "check":
             _print_check(service.check(args.folder))
@@ -256,7 +268,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Written to {args.out}")
         elif args.command == "eval":
             run_name = None if args.trace is None else (args.trace or f"{review_label(offline=args.offline)}-{datetime.now():%Y%m%d-%H%M}")
-            report = run_eval(args.data, reviewer=reviewer, trace_run=run_name, trace_metadata={"reviewer": review_label(offline=args.offline), "prompt_version": PROMPT_VERSION})
+            report = run_eval(args.data, reviewer=reviewer, agent_runner=make_runner(args.data, offline=args.offline), live_dns=not args.offline, trace_run=run_name, trace_metadata={"reviewer": review_label(offline=args.offline), "prompt_version": PROMPT_VERSION})
             tracing.flush()
             args.out.write_text(report.to_markdown())
             print(report.to_markdown())

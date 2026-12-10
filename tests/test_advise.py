@@ -22,7 +22,7 @@ def step(ids, fix="do this", example="", problem="p"):
 
 def live_service(answer, tmp_path):
     client = FakeStructured(parsed=answer)
-    service, store, _ = build_service(DATA, ":memory:", agent_runner=AgentRunner(tmp_path / "cache", "test-model", None, True, client))
+    service, store, _ = build_service(DATA, ":memory:", agent_runner=AgentRunner(tmp_path / "cache", "test-model", None, True, client), tagging=False)
     return service, store, client
 
 

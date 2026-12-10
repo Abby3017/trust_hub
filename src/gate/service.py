@@ -18,13 +18,16 @@ from gate.likes import LikeStore
 from gate.models import Decision, Finding, LayerStat, Manifest, Severity, SimilarTool, SimilarVerdict, Submission
 from gate import tracing
 from gate.observability import bound, emit
-from gate.overrides import overrides_from
+from gate.code_rules import CodeEvidence, corroborate, evaluate_code_rules
+from gate.overrides import overrides_from, overrides_from_tags
 from gate.pipeline import AnalysisPipeline
 from gate.policy import Policy
 from gate.regions import RegionPack, evaluate_regions
 from gate.rules import RuleSet
 from gate.team_policy import PolicyPack, applicable, evaluate_policies
 from gate.similarity import SimilarityFinder
+from gate.destinations.locate import DestinationInspector
+from gate.tags.agent import TaggingAgent
 from gate.store import SubmissionStore
 from gate.value import Assumptions, Usage, ValueReport, build_report
 
@@ -56,7 +59,7 @@ def _number(findings: list[Finding]) -> list[Finding]:
 class GateService:
     """Submit -> analyse -> decide -> record; then a human ranks the findings and approves or rejects."""
 
-    def __init__(self, pipeline: AnalysisPipeline, rules: RuleSet, policy: Policy, packs: dict[str, RegionPack], policies: dict[str, PolicyPack], store: SubmissionStore, audit: AuditLog, similarity: SimilarityFinder, ai: AiReview | None = None, agents: AgentSuite | None = None, assumptions: Assumptions | None = None, likes: LikeStore | None = None) -> None:
+    def __init__(self, pipeline: AnalysisPipeline, rules: RuleSet, policy: Policy, packs: dict[str, RegionPack], policies: dict[str, PolicyPack], store: SubmissionStore, audit: AuditLog, similarity: SimilarityFinder, ai: AiReview | None = None, agents: AgentSuite | None = None, assumptions: Assumptions | None = None, likes: LikeStore | None = None, tagger: TaggingAgent | None = None, destinations: DestinationInspector | None = None) -> None:
         self._pipeline = pipeline
         self._rules = rules
         self._policy = policy
@@ -69,6 +72,8 @@ class GateService:
         self._agents = agents
         self._assumptions = assumptions
         self._likes = likes
+        self._tagger = tagger
+        self._destinations = destinations
 
     def similar(self, folder: Path) -> tuple[Manifest, list[SimilarTool]]:
         """Pre-push check: what is already in the catalogue? Records nothing; the builder decides what to do."""
@@ -131,11 +136,23 @@ class GateService:
                     )
                 )
             ai = AiSummary(verified=len(verified), dropped=len(review.dropped), unproven=len(review.unproven), tools=len(review.tool_calls), corrected=review.corrected, layer=review.layer, cached=review.cached, tokens=review.tokens, cost_usd=review.cost_usd)
-        overrides = overrides_from(verified)  # facts the tool's own code contradicts, already citation-checked
+        tag_result = self._tagger.run(sub, sid) if self._tagger else None
+        destinations = self._destinations.inspect(sub) if self._destinations else []
+        tags = corroborate(tag_result.tags, destinations) if tag_result else []
+        if tag_result:
+            self._audit.record(sid, "tags_verified", {"tool": m.name, "tags": [{"tag": t.tag, "attr": t.attr, "location": t.citation.location, "corroborated_by": t.corroborated_by} for t in tags], "dropped_quote": tag_result.dropped_quote, "off_vocabulary": tag_result.off_vocabulary, "coverage": tag_result.coverage, "tokens": tag_result.tokens, "cost_usd": tag_result.cost_usd})
+        if self._destinations:
+            self._audit.record(sid, "destinations_found", {"tool": m.name, "destinations": [{"host": d.host, "kind": d.kind, "region": d.region, "how": d.how, "location": d.location} for d in destinations]})  # hosts only: never a user name or password
+        evidence = CodeEvidence(tags, destinations, tag_result.partial if tag_result else False, tag_result.coverage if tag_result else "")
+        overrides = overrides_from(verified) + overrides_from_tags(tags)  # facts the tool's own code contradicts, already quote-checked
         for override in overrides:
             self._audit.record(sid, "fact_overridden", {"tool": m.name, "field": override.field, "location": override.location, "rule": override.rule})
         with tracing.span("country-law") as step:
-            law = self._after_overrides(m, overrides, lambda x: evaluate_regions(x, self._packs))
+            law = self._after_overrides(m, overrides, lambda x: evaluate_regions(x, self._packs) + evaluate_code_rules(x, self._packs, evidence)[0])
+            final = m
+            for override in overrides:
+                final = override.apply(final)
+            unverified = evaluate_code_rules(final, self._packs, evidence)[1]
             step.update(output={"regions": m.regions, "rules": [f.rule for f in law]})
         with tracing.span("company-and-team-policy") as step:
             policy = self._after_overrides(m, overrides, lambda x: evaluate_policies(x, facts, self._policies))
@@ -155,6 +172,10 @@ class GateService:
                 "similar": similar,
                 "compare": compare,
                 "ai_layer": ai.layer if ai else None,
+                "tags": tags,
+                "destinations": destinations,
+                "unverified": unverified,
+                "tag_coverage": tag_result.coverage if tag_result else None,
                 "policies": [p.name for p in applicable(m.team, self._policies)],
                 "trace_id": t.trace_id,
             }
@@ -170,6 +191,7 @@ class GateService:
                 "findings": [{"id": f.id, "rule": f.rule, "severity": f.severity.label, "region": f.region} for f in decision.findings],
                 "regions": {r: decision.region_status(r) for r in decision.regions},
                 "checks": {c.name: c.status for c in decision.checks()},
+                "unverified": [{"region": u.region, "rule": u.rule, "message": u.message} for u in unverified],
                 "similar": [{"id": t.id, "level": t.level, "score": t.score} for t in similar],
                 "compare": [{"name": v.name, "verdict": v.verdict, "recommendation": v.recommendation} for v in compare],
                 "agent_audit": {c.agent: c.audit.status for c in audited},

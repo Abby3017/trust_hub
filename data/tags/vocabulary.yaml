@@ -1,0 +1,11 @@
+# The closed list of behaviours the tagging agent may report. A tag outside this list is thrown away.
+# Rules that use these tags live in the country-law packs (data/policy-packs), not here.
+version: "2026-12-10"
+tags:
+  - id: handles.personal_data
+    description: The code reads, stores or sends information about identifiable people, such as names, emails, employee or customer ids, HR or payroll records.
+  - id: sends.external_service
+    description: The code sends data to an address outside the company, for example a web API, an email service or a file-sharing site. Put the address as written in the code in the attribute.
+    attribute: the destination address as written in the code
+  - id: decides.about_person
+    description: The code makes or sends a decision, score or flag about a named person (for example flagging an employee) with no step where a person reviews it first.

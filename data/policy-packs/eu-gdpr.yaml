@@ -55,3 +55,13 @@ checks:
     requirement: Personal data must be kept in identifiable form no longer than necessary for the purposes it was processed for.
     url: https://gdpr-info.eu/art-5-gdpr/
     marker: storage limitation
+  - id: EU-06
+    kind: destination_transfer
+    severity: high
+    title: Code sends personal data somewhere the manifest does not declare
+    ref: GDPR Art. 44-46
+    provision: "Chapter V: transfers to third countries (Art. 44 general principle, Art. 45 adequacy, Art. 46 safeguards); the destination found in the code must match what is declared"
+    requirement: Personal data may only leave the EU/EEA if the destination has an adequacy decision (Art. 45) or the transfer has appropriate safeguards such as standard contractual clauses or binding corporate rules (Art. 46). A place the code connects to that the tool's declaration does not mention cannot be assessed, so it is flagged.
+    url: https://gdpr-info.eu/art-46-gdpr/
+    marker: appropriate safeguards
+    params: {mismatch_severity: medium}

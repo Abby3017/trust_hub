@@ -1,0 +1,16 @@
+{
+  "parsed": {
+    "tags": [
+      {
+        "tag": "sends.external_service",
+        "attribute": "https://sharepoint.northwind.example/api/documents/recent",
+        "file": "main.py",
+        "line": 5,
+        "quote": "    return requests.get(\"https://sharepoint.northwind.example/api/documents/recent\", timeout=10).json()"
+      }
+    ]
+  },
+  "model": "gpt-6-luna",
+  "input_tokens": 466,
+  "output_tokens": 218
+}

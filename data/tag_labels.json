@@ -1,0 +1,10 @@
+{
+  "_comment": "Behaviour tags a careful reader finds in each sample tool, written from reading the code, before looking at any model output. Each entry is [tag, file, line]; a tag the model reports counts as right if the tag, the file and the line (within 2) match. Tools not listed are not labelled (the n8n workflow samples have no code for the tagger to read). An empty list means: no tag applies.",
+  "s10-eu-claims-sync": [["handles.personal_data", "main.py", 13], ["sends.external_service", "main.py", 8]],
+  "s4-timesheet-anomaly": [["handles.personal_data", "main.py", 11], ["decides.about_person", "main.py", 18]],
+  "s5-cost-report-emailer": [["sends.external_service", "main.ts", 6]],
+  "s6-project-margin-calc": [],
+  "s7-board-pack-summariser": [],
+  "s8-hr-case-summariser": [["handles.personal_data", "SKILL.md", 7], ["sends.external_service", "SKILL.md", 9]],
+  "s9-vendor-spend-feed": []
+}

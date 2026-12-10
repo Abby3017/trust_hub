@@ -6,6 +6,7 @@ from pathlib import Path
 from pydantic import BaseModel, Field
 
 from gate import tracing
+from gate.agents.runner import AgentRunner
 from gate.ai_review import Reviewer
 from gate.app import build_service
 from gate.models import Severity
@@ -61,6 +62,9 @@ class EvalRow(BaseModel):
     ai_corrected: int = 0  # verified findings whose line number the model got wrong
     ai_unproven: int = 0  # findings dropped because the tool call they cite was never made or does not reproduce
     ai_tool_calls: int = 0  # tool calls the reviewer made
+    tags_found: list[tuple[str, str, int]] = []  # (tag, file, line) the tagger reported and the gate verified
+    tags_expected: list[tuple[str, str, int]] | None = None  # None: this tool has no hand labels
+    tags_real_model: bool = False  # the tags came from a model (live or cache), not from the canned mock
     total_ms: float
     layer_ms: dict[str, float]
 
@@ -84,6 +88,28 @@ class EvalRow(BaseModel):
     def ai_is_model(self) -> bool:
         """True when a real model answered (live or replayed from cache). The mock reviewer's canned findings, with its planted bad citation, say nothing about a model."""
         return bool(self.ai_layer) and not self.ai_layer.startswith("mock")
+
+
+class TagQuality(BaseModel):
+    """Tag precision and recall against hand labels. Real-model runs only: the mock's canned tags would make this circular."""
+
+    tools: int
+    found: int  # tags the model reported (after the quote check)
+    expected: int  # tags the hand labels say are there
+    correct: int  # reported tags that match a label
+    recalled: int  # labelled tags the model reported
+
+    @property
+    def precision(self) -> float:
+        return self.correct / self.found if self.found else 1.0
+
+    @property
+    def recall(self) -> float:
+        return self.recalled / self.expected if self.expected else 1.0
+
+
+def _same(a: tuple[str, str, int], b: tuple[str, str, int]) -> bool:
+    return a[0] == b[0] and a[1] == b[1] and abs(a[2] - b[2]) <= 2
 
 
 class AiQuality(BaseModel):
@@ -192,7 +218,28 @@ class EvalReport(BaseModel):
     def failures(self) -> list[EvalRow]:
         return [r for r in self.rows if not r.ok]
 
+    @property
+    def tag_quality(self) -> "TagQuality | None":
+        rows = [r for r in self.rows if r.tags_real_model and r.tags_expected is not None]
+        if not rows:
+            return None
+        return TagQuality(
+            tools=len(rows),
+            found=sum(len(r.tags_found) for r in rows),
+            expected=sum(len(r.tags_expected or []) for r in rows),
+            correct=sum(1 for r in rows for f in r.tags_found if any(_same(f, x) for x in r.tags_expected or [])),
+            recalled=sum(1 for r in rows for x in r.tags_expected or [] if any(_same(f, x) for f in r.tags_found)),
+        )
+
     def _quality_lines(self) -> list[tuple[str, str]]:
+        t = self.tag_quality
+        tag_lines = [("Behaviour tags (real model)", "n/a: no real-model tags in this run")] if t is None else [
+            ("Behaviour tag precision (real model)", f"{t.correct}/{t.found} = {t.precision:.0%} over {t.tools} labelled tools"),
+            ("Behaviour tag recall (real model)", f"{t.recalled}/{t.expected} = {t.recall:.0%}"),
+        ]
+        return self._ai_lines() + tag_lines
+
+    def _ai_lines(self) -> list[tuple[str, str]]:
         q = self.ai_quality
         if q is None:
             return [("AI findings lost in verification (real model)", "n/a: no real-model answers in this run")]
@@ -250,8 +297,9 @@ def _caught_by(result: CheckResult) -> list[str]:
     return sorted({f.evidence.layer if f.evidence else f"rule:{f.rule}" for f in blocking})
 
 
-def _row(name: str, label: Label, result: CheckResult, ms: float) -> EvalRow:
+def _row(name: str, label: Label, result: CheckResult, ms: float, tag_labels: dict | None = None) -> EvalRow:
     d = result.decision
+    expected = (tag_labels or {}).get(name)
     return EvalRow(
         name=name,
         expected_tier=label.tier,
@@ -270,6 +318,9 @@ def _row(name: str, label: Label, result: CheckResult, ms: float) -> EvalRow:
         ai_corrected=result.ai.corrected if result.ai else 0,
         ai_unproven=result.ai.unproven if result.ai else 0,
         ai_tool_calls=result.ai.tools if result.ai else 0,
+        tags_found=[(t.tag, t.citation.location.rsplit(":", 1)[0], int(t.citation.location.rsplit(":", 1)[1])) for t in d.tags],
+        tags_expected=[(a, b, int(c)) for a, b, c in expected] if expected is not None else None,
+        tags_real_model=bool(d.tag_coverage) and "mock" not in d.tag_coverage,
         total_ms=round(ms, 1),
         layer_ms={s.layer: s.duration_ms for s in result.layers},
     )
@@ -283,13 +334,14 @@ def _item_input(item) -> dict:
     return item["input"] if isinstance(item, dict) else item.input
 
 
-def run_eval(data_dir: Path, *, ai_review: bool = True, reviewer: Reviewer | None = None, trace_run: str | None = None, trace_metadata: dict[str, str] | None = None) -> EvalReport:
+def run_eval(data_dir: Path, *, ai_review: bool = True, reviewer: Reviewer | None = None, agent_runner: AgentRunner | None = None, live_dns: bool = False, trace_run: str | None = None, trace_metadata: dict[str, str] | None = None) -> EvalReport:
     """Fresh in-memory database, seed catalogue, then check every submission folder against labels.json.
     With trace_run and Langfuse on, the same checks run as one named dataset run, so runs (a new prompt, a new model) can be compared."""
-    service, _, _ = build_service(data_dir, ":memory:", ai_review=ai_review, reviewer=reviewer, agents=False)
+    service, _, _ = build_service(data_dir, ":memory:", ai_review=ai_review, reviewer=reviewer, agents=False, agent_runner=agent_runner, live_dns=live_dns)
     seeded = [r.ai for r in service.seed(data_dir / "catalogue_seed") if r.ai]
     seed_costs = [a.cost_usd for a in seeded if a.cost_usd is not None]
     labels = load_labels(data_dir / "labels.json")
+    tag_labels = {k: v for k, v in json.loads((data_dir / "tag_labels.json").read_text()).items() if not k.startswith("_")} if (data_dir / "tag_labels.json").exists() else {}
     folders = sorted(p for p in (data_dir / "submissions").iterdir() if p.is_dir())
     unlabelled = [p.name for p in folders if p.name not in labels]
     if unlabelled:
@@ -300,7 +352,7 @@ def run_eval(data_dir: Path, *, ai_review: bool = True, reviewer: Reviewer | Non
     def check_one(folder: Path) -> EvalRow:
         start = time.perf_counter()
         result = service.check(folder)
-        rows[folder.name] = _row(folder.name, labels[folder.name], result, (time.perf_counter() - start) * 1000)
+        rows[folder.name] = _row(folder.name, labels[folder.name], result, (time.perf_counter() - start) * 1000, tag_labels)
         return rows[folder.name]
 
     run_url = None

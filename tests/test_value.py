@@ -235,7 +235,7 @@ def test_the_demo_report_matches_a_hand_calculation_for_one_sample_tool(tmp_path
     gl = next(t for t in report.tools if t.name == "gl-cleaner")
     assert gl.yearly_chf == 0.5 * 40 * 52 * 60 == 62_400  # 0.5 h x 40 people x 52 weeks x CHF 60
     assert gl.weeks_live == 40 and gl.hours_to_date == 800 and gl.builder_chf_to_date == 48_000 and gl.runs_30d == 412
-    assert report.total.tools_checked == 14 and report.total.tools_live == 7 and report.total.claims == 8
+    assert report.total.tools_checked == 15 and report.total.tools_live == 7 and report.total.claims == 8
 
 
 def test_the_service_reads_approval_dates_ai_cost_and_usage(tmp_path):
@@ -261,10 +261,10 @@ def test_the_cli_prints_the_value_and_writes_the_csv(tmp_path, capsys):
     out_csv = tmp_path / "v.csv"
     main(["--data", str(DATA), "--db", str(db), "--log-file", str(tmp_path / "g.log"), "--offline", "value", "--per-month", "10", "--csv", str(out_csv)])
     out = capsys.readouterr().out
-    assert "Tools checked 14, live 7, with a claim 8" in out and "Saved by users to date:" in out and "Review time saved:" in out and "5 blocked, 1 with a secret caught" in out
+    assert "Tools checked 15, live 7, with a claim 8" in out and "Saved by users to date:" in out and "Review time saved:" in out and "6 blocked, 1 with a secret caught" in out
     assert "What if 10 tools are submitted every month" in out and "- analytics:" in out
     rows = list(csv.DictReader(out_csv.open()))
-    assert len(rows) == 14 and rows[0]["name"] == "gl-cleaner"  # best first
+    assert len(rows) == 15 and rows[0]["name"] == "gl-cleaner"  # best first
 
 
 def test_the_manager_value_tab_shows_the_numbers_the_download_and_the_what_if(demo_db):
@@ -272,7 +272,7 @@ def test_the_manager_value_tab_shows_the_numbers_the_download_and_the_what_if(de
     at.sidebar.radio[0].set_value("Manager").run()
     assert not at.exception
     labels = {m.label: m.value for m in at.metric}
-    assert labels["Hours saved by users"] == "1,802 h" and labels["Tools checked"] == "14" and labels["Live"] == "7" and labels["Blocked by the gate"] == "5" and labels["Secrets caught"] == "1"
+    assert labels["Hours saved by users"] == "1,802 h" and labels["Tools checked"] == "15" and labels["Live"] == "7" and labels["Blocked by the gate"] == "6" and labels["Secrets caught"] == "1"
     assert labels["Net value"].startswith("CHF 112")
     assert any(m.value == "##### By team" or "By team" in m.value for m in at.markdown) or any(h.value == "By team" for h in at.subheader)
     assert any(e.label == "How this is calculated, and what is assumed" for e in at.expander)

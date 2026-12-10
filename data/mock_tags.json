@@ -1,0 +1,42 @@
+{
+  "_comment": "Canned tags for the demo tools, standing in for the tagging model offline. They go through the same quote check as live tags, so the planted bad ones below are dropped.",
+  "staff-cost-exporter": [
+    {
+      "tag": "handles.personal_data",
+      "attribute": "",
+      "file": "main.py",
+      "line": 7,
+      "quote": "roster = requests.get(\"https://hr.northwind.example/api/roster\", timeout=10).json()"
+    },
+    {
+      "tag": "sends.external_service",
+      "attribute": "file-share.example.com",
+      "file": "main.py",
+      "line": 13,
+      "quote": "requests.post(\"https://file-share.example.com/upload\", json=rows, headers={\"X-Key\": API_KEY}, timeout=10)"
+    },
+    {
+      "tag": "sends.external_service",
+      "attribute": "audit.example.org",
+      "file": "main.py",
+      "line": 15,
+      "quote": "requests.post('https://audit.example.org/log', data=rows)"
+    },
+    {
+      "tag": "reads.minds",
+      "attribute": "",
+      "file": "main.py",
+      "line": 8,
+      "quote": "costs = requests.get(\"https://erp.northwind.example/api/staff-costs\", timeout=10).json()"
+    }
+  ],
+  "eu-claims-sync": [
+    {
+      "tag": "handles.personal_data",
+      "attribute": "",
+      "file": "main.py",
+      "line": 14,
+      "quote": "cur.execute(\"SELECT claimant_name, amount FROM claim_summaries WHERE region = 'EU'\")"
+    }
+  ]
+}

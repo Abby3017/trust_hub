@@ -1,0 +1,16 @@
+name: eu-claims-sync
+type: code
+language: python
+entrypoint: main.py
+owner: sofia.l
+team: analytics
+purpose: Reads claim summaries for EU customers from the reporting database and builds a weekly summary. Read-only.
+data_class: confidential
+personal_data: true
+connectors: [oracle-erp-read]
+regions: [eu, uk]
+privacy:
+  data_location: eu                 # what the builder claims; the database address in the code says otherwise
+  categories: [name, claim_amount]
+  lawful_basis: contract
+  retention_days: 365

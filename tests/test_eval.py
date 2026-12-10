@@ -8,10 +8,10 @@ from gate.eval import load_labels, run_eval
 
 def test_baseline_numbers_on_todays_data():
     report = run_eval(DATA)
-    assert len(report.rows) == 9 and report.tiers_ok == 8
+    assert len(report.rows) == 10 and report.tiers_ok == 9
     assert report.blocking == (5, 6) and report.false_blocks == []  # S9 is the one honest miss
     assert report.ai_totals == (4, 1)  # 4 verified citations; the invented one on S8 is dropped
-    assert report.region_checks == (3, 3)  # S4: us ok, uk review, eu blocked
+    assert report.region_checks == (5, 5)  # S4: us ok, uk review, eu blocked; S10: eu and uk blocked
     assert report.duplicate_checks == (1, 1)  # S1 -> gl-cleaner
 
 

@@ -28,7 +28,7 @@ def test_reset_builds_the_scripted_state(tmp_path):
     assert result["gl-cleaner"] == "Approved" and result["timesheet-anomaly"] == "Approved"
     assert result["gl-extract-cleaner"] == "In review" and result["vendor-spend-feed"] == "In review"
     assert result["ap-vendor-sync"] == "Blocked" and result["cost-report-emailer"] == "Rejected"
-    assert len(result) == 14  # 5 seed tools + 9 submissions
+    assert len(result) == 15  # 5 seed tools + 10 submissions
 
 
 def test_reset_replaces_whatever_was_there(tmp_path):
@@ -111,7 +111,7 @@ def test_an_old_demo_database_is_rebuilt_instead_of_crashing(demo_db):
     conn.commit()
     conn.close()
     at = AppTest.from_file(UI, default_timeout=60).run()
-    assert not at.exception and len(statuses(demo_db)) == 14
+    assert not at.exception and len(statuses(demo_db)) == 15
 
 
 class FakeUpload:

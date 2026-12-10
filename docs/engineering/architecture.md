@@ -63,13 +63,15 @@ Tier rule (`Decision.tier` in `models.py`): any finding at High or above with no
 3. **One-way overrides** (`overrides.py`): a verified finding can only make a manifest field stricter, and only for two fields.
 4. **Structured output**: every agent returns a Pydantic schema; ids are checked against the real findings.
 5. **Cache, then live, then mock** (`AgentRunner`, `CachedReviewer`): runs are reproducible offline; the reviewer that answered is recorded on the decision.
-6. **Everything is logged and traced**: an audit log and optional Langfuse traces tie each AI call, its input and its audit verdict to the submission.
+6. **Behaviour tags and destinations** (`tags/`, `destinations/`, `code_rules.py`): the tagging model only labels; where code connects is read by plain code and resolved in a locked-down DNS-only process; pack rules decide. A tag can only tighten, and an unknown region reads as Not verified.
+7. **Everything is logged and traced**: an audit log and optional Langfuse traces tie each AI call, its input and its audit verdict to the submission.
 
 ## Modules
 | Area | Files |
 |---|---|
 | Orchestration | `service.py`, `pipeline.py`, `app.py`, `cli.py` |
 | Deterministic checks | `analyzers/*`, `rules.py`, `regions.py`, `team_policy.py`, `policy.py` |
+| Code reading | `tags/*`, `destinations/*`, `code_rules.py` |
 | AI | `ai_review.py`, `llm_review.py`, `citations.py`, `overrides.py`, `tools/toolbox.py`, `agents/*` |
 | Data (owned by non-engineers) | `data/policy-packs/*.yaml`, `data/team-policies/*.yaml`, `data/connectors.json`, `data/org.json` |
 | Product surface | `ui.py` (Streamlit), `store.py`, `audit.py`, `value.py`, `likes.py` |

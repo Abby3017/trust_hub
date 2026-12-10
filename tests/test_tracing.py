@@ -143,7 +143,7 @@ def test_the_switch_can_turn_tracing_off_even_with_keys(langfuse, monkeypatch):
 def test_one_trace_per_submission_with_a_step_for_each_layer(langfuse, parts):
     service, _, _ = parts
     result = service.check(SUBMISSIONS / "s4-timesheet-anomaly")
-    assert langfuse.names() == ["gate.check", "analyzer:mock-gitleaks", "analyzer:mock-semgrep", "ai-review", "country-law", "company-and-team-policy", "duplicate-check"]  # the mock reviewer is code, so no judge call is made
+    assert langfuse.names() == ["gate.check", "analyzer:mock-gitleaks", "analyzer:mock-semgrep", "ai-review", "agent:tag", "country-law", "company-and-team-policy", "duplicate-check"]  # the mock reviewer is code, so no judge call is made
     assert langfuse.attributes == [{"trace_name": "gate.check", "session_id": result.id, "tags": ["analytics", "code"], "metadata": {"tool": "timesheet-anomaly", "version": "1.0"}, "user_id": "aiko.t"}]  # the owner, so traces filter by person
 
 
@@ -176,7 +176,7 @@ def test_a_reviewer_s_actions_become_scores_on_the_same_trace(langfuse, parts):
     result = service.check(SUBMISSIONS / "s5-cost-report-emailer")
     service.set_severity(result.id, "F1", Severity.LOW, "team.manager", "public report")
     service.review(result.id, "approved", "team.manager", "fine")
-    assert [(s["trace_id"], s["name"]) for s in langfuse.scores] == [("trace-123", "scope_ok"), ("trace-123", "grounded"), ("trace-123", "agents_in_scope"), ("trace-123", "severity_changed"), ("trace-123", "reviewer_outcome")]
+    assert [(s["trace_id"], s["name"]) for s in langfuse.scores] == [("trace-123", "scope_ok"), ("trace-123", "grounded"), ("trace-123", "scope_ok"), ("trace-123", "grounded"), ("trace-123", "agents_in_scope"), ("trace-123", "severity_changed"), ("trace-123", "reviewer_outcome")]
     by_name = {s["name"]: s for s in langfuse.scores}
     assert "egress-allowlist: High -> Low by team.manager" in by_name["severity_changed"]["value"] and by_name["severity_changed"]["comment"] == "public report"
     assert by_name["reviewer_outcome"]["value"] == "approved" and by_name["agents_in_scope"]["value"] == "in-scope" and by_name["scope_ok"]["value"] == 1.0
@@ -278,14 +278,14 @@ def test_a_traced_eval_is_one_named_run_over_the_labelled_dataset(langfuse):
     report = run_eval(DATA, trace_run="mock-review-v1-test", trace_metadata={"prompt_version": "review-v2"})
     assert report.run_url == "http://localhost:3000/runs/1"
     items = langfuse.datasets["tool-gate-labels"]
-    assert len(items) == 9 and next(i for i in items if i["id"] == "s9-vendor-spend-feed")["expected_output"]["known_miss"]
+    assert len(items) == 10 and next(i for i in items if i["id"] == "s9-vendor-spend-feed")["expected_output"]["known_miss"]
     [run] = langfuse.experiments
     assert run["run_name"] == "mock-review-v1-test" and run["max_concurrency"] == 1 and run["metadata"] == {"prompt_version": "review-v2"}
-    assert [(r["item"], r["output"]["tier"]) for r in run["results"]][:2] == [("s1-finance-gl-cleaner", "Tier 1"), ("s2-ap-vendor-sync", "Blocked")]
+    assert [(r["item"], r["output"]["tier"]) for r in run["results"]][:2] == [("s1-finance-gl-cleaner", "Tier 1"), ("s10-eu-claims-sync", "Tier 2")]
     scores = {r["item"]: {s["name"]: s["value"] for s in r["scores"] if s["name"] == "tier_correct"} for r in run["results"]}
     assert scores["s9-vendor-spend-feed"] == {"tier_correct": False} and scores["s2-ap-vendor-sync"] == {"tier_correct": True}
     summary = {s["name"]: s for s in run["run_scores"]}
-    assert (summary["tiers_correct"]["comment"], summary["blocking_caught"]["comment"], summary["false_blocks"]["value"]) == ("8/9", "5/6", 0)
+    assert (summary["tiers_correct"]["comment"], summary["blocking_caught"]["comment"], summary["false_blocks"]["value"]) == ("9/10", "5/6", 0)
 
 
 def test_the_traced_eval_gives_the_same_answers_as_the_plain_one(langfuse):
@@ -297,13 +297,13 @@ def test_the_traced_eval_gives_the_same_answers_as_the_plain_one(langfuse):
 def test_the_eval_still_completes_when_the_run_cannot_be_recorded(langfuse):
     langfuse.experiment_error = RuntimeError("langfuse is down")
     report = run_eval(DATA, trace_run="x")
-    assert report.run_url is None and len(report.rows) == 9 and report.tiers_ok == 8
+    assert report.run_url is None and len(report.rows) == 10 and report.tiers_ok == 9
 
 
 def test_a_run_name_without_tracing_is_ignored(monkeypatch):
     monkeypatch.delenv("LANGFUSE_PUBLIC_KEY", raising=False)
     report = run_eval(DATA, trace_run="x")
-    assert report.run_url is None and len(report.rows) == 9
+    assert report.run_url is None and len(report.rows) == 10
 
 
 def test_a_step_is_not_marked_failed_just_because_the_caller_is_handling_an_exception(langfuse):

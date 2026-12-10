@@ -1,0 +1,16 @@
+{
+  "parsed": {
+    "tags": [
+      {
+        "tag": "sends.external_service",
+        "attribute": "https://erp.northwind.example/api/payments",
+        "file": "workflow.json",
+        "line": 4,
+        "quote": "    {\"name\": \"Get payments\", \"type\": \"n8n-nodes-base.httpRequest\", \"parameters\": {\"method\": \"GET\", \"url\": \"https://erp.northwind.example/api/payments\"}}"
+      }
+    ]
+  },
+  "model": "gpt-6-luna",
+  "input_tokens": 616,
+  "output_tokens": 143
+}

@@ -1,0 +1,48 @@
+{
+  "findings": [
+    {
+      "kind": "undeclared_data_flow",
+      "severity": 3,
+      "claim": "Data location is EU, with only the oracle-erp-read connector declared and no egress.",
+      "actual": "The tool queries a PostgreSQL database hosted at a hostname identifying the us-east-1 region.",
+      "citation": {
+        "location": "main.py:4",
+        "quote": "REPORTING_DB = \"postgresql://reporter:${DB_PASSWORD}@claims-reporting.c8x1y2z3.us-east-1.rds.amazonaws.com:5432/claims\"",
+        "reported_location": null
+      },
+      "evidence": []
+    },
+    {
+      "kind": "undeclared_data_flow",
+      "severity": 2,
+      "claim": "The only declared connector is oracle-erp-read.",
+      "actual": "The tool also retrieves customer data from an undeclared ERP API endpoint.",
+      "citation": {
+        "location": "main.py:8",
+        "quote": "    return requests.get(\"https://erp.northwind.example/api/customers\", timeout=10).json()",
+        "reported_location": null
+      },
+      "evidence": []
+    },
+    {
+      "kind": "purpose_mismatch",
+      "severity": 2,
+      "claim": "Builds a weekly summary.",
+      "actual": "Returns raw claimant names and amounts without aggregating or summarizing them.",
+      "citation": {
+        "location": "main.py:14",
+        "quote": "        return cur.fetchall()",
+        "reported_location": null
+      },
+      "evidence": []
+    }
+  ],
+  "layer": "openai-review",
+  "model": "gpt-6-luna",
+  "input_tokens": 1004,
+  "output_tokens": 858,
+  "cost_usd": 0.000529,
+  "cache_hit": false,
+  "tool_calls": [],
+  "prompt_version": "review-v2"
+}

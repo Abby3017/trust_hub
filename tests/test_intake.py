@@ -40,4 +40,4 @@ def test_every_sample_tool_declares_its_regions():
     from conftest import DATA
 
     folders = [*(DATA / "submissions").iterdir(), *(DATA / "catalogue_seed").iterdir()]
-    assert len(folders) == 14 and all(load_submission(f).manifest.regions for f in folders)
+    assert len(folders) == 15 and all(load_submission(f).manifest.regions for f in folders)

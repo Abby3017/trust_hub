@@ -21,12 +21,15 @@ from gate.rules import DEFAULT_RULES
 from gate.service import GateService
 from gate.tools.toolbox import toolbox_factory
 from gate.team_policy import load_policies
+from gate.destinations.locate import DestinationInspector
+from gate.tags.agent import MockTags, TaggingAgent
+from gate.tags.vocabulary import load_vocabulary
 from gate.similarity import SimilarityFinder
 from gate.store import SubmissionStore
 from gate.value import load_assumptions
 
 
-def build_service(data_dir: Path, db_path: str, ai_review: bool = True, reviewer: Reviewer | None = None, agents: bool = True, agent_runner: AgentRunner | None = None) -> tuple[GateService, SubmissionStore, AuditLog]:
+def build_service(data_dir: Path, db_path: str, ai_review: bool = True, reviewer: Reviewer | None = None, agents: bool = True, agent_runner: AgentRunner | None = None, tagging: bool = True, live_dns: bool = False) -> tuple[GateService, SubmissionStore, AuditLog]:
     """Composition root: the only place that knows which concrete parts are plugged in."""
     policy = load_policy(data_dir)
     conn = connect(db_path)
@@ -38,4 +41,9 @@ def build_service(data_dir: Path, db_path: str, ai_review: bool = True, reviewer
         log = AgentLog(conn)
         runner = (agent_runner or make_runner(data_dir, offline=True)).with_log(log)
         suite = AgentSuite(runner, log, CompareAgent(runner), AdviceAgent(runner), AuditAgent(runner, log))
-    return GateService(pipeline, DEFAULT_RULES, policy, load_packs(data_dir), load_policies(data_dir), store, audit, SimilarityFinder(), ai, suite, load_assumptions(data_dir) if (data_dir / "value_assumptions.json").exists() else None, LikeStore(conn)), store, audit
+    tagger = None
+    if tagging:  # the tagging agent changes decisions (through the law rules), so it sits outside the advisory suite; it logs its calls so the judge can audit them
+        tag_runner = (agent_runner or make_runner(data_dir, offline=True)).with_log(AgentLog(conn))
+        tagger = TaggingAgent(tag_runner, load_vocabulary(data_dir), MockTags.from_file(data_dir / "mock_tags.json"))
+    destinations = DestinationInspector.from_data(policy, data_dir, live_dns=live_dns)  # DNS only when live_dns; the lookup runs in a locked-down child process
+    return GateService(pipeline, DEFAULT_RULES, policy, load_packs(data_dir), load_policies(data_dir), store, audit, SimilarityFinder(), ai, suite, load_assumptions(data_dir) if (data_dir / "value_assumptions.json").exists() else None, LikeStore(conn), tagger, destinations), store, audit

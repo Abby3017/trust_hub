@@ -1,0 +1,7 @@
+{
+  "_comment": "Demo map for the fake hosts used by the sample tools. These names do not exist in DNS. In a real deployment this file would not be needed: the region comes from the hostname or from DNS plus the cloud IP ranges.",
+  "hosts": {
+    "file-share.example.com": {"region": "us", "note": "sample external file-sharing service"},
+    "sendgrid-demo.example.com": {"region": "us", "note": "sample email service"}
+  }
+}

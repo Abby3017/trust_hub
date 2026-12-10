@@ -109,6 +109,8 @@ def evaluate_regions(manifest: Manifest, packs: dict[str, RegionPack]) -> list[F
             findings.append(Finding(check="law", rule="NO-PACK", severity=Severity.MEDIUM, message=f"No rules loaded for region '{region}'", region=region))
             continue
         for spec in pack.checks:
+            if spec.kind not in CHECKS:  # rules that read the code, not the manifest, are run by code_rules.py
+                continue
             if hit := CHECKS[spec.kind](manifest, pack, spec):
                 message, severity = hit
                 law = Law(pack=pack.name, pack_version=pack.version, pack_status=pack.status, ref=spec.ref, provision=spec.provision, requirement=spec.requirement, url=spec.url)

@@ -56,3 +56,13 @@ checks:
     requirement: Personal data must be kept in identifiable form no longer than necessary for the purposes it was processed for.
     url: https://www.legislation.gov.uk/eur/2016/679/article/5
     marker: storage limitation
+  - id: UK-06
+    kind: destination_transfer
+    severity: high
+    title: Code sends personal data somewhere the manifest does not declare
+    ref: UK GDPR Art. 44-46 and 45A-45C
+    provision: "Chapter V: transfers (Art. 45A-45C data protection test; Art. 46 appropriate safeguards); the destination found in the code must match what is declared"
+    requirement: Personal data may only leave the UK to a country that passes the data protection test, or with appropriate safeguards such as the IDTA or the UK Addendum. A place the code connects to that the tool's declaration does not mention cannot be assessed, so it is flagged.
+    url: https://www.legislation.gov.uk/eur/2016/679/article/46
+    marker: appropriate safeguards
+    params: {mismatch_severity: medium}

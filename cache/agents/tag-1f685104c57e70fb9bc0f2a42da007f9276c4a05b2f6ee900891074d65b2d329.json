@@ -1,0 +1,16 @@
+{
+  "parsed": {
+    "tags": [
+      {
+        "tag": "sends.external_service",
+        "attribute": "https://erp.northwind.example/api/margin",
+        "file": "main.py",
+        "line": 7,
+        "quote": "    resp = requests.get(\"https://erp.northwind.example/api/margin\", headers={\"X-Api-Key\": KEY}, timeout=10)"
+      }
+    ]
+  },
+  "model": "gpt-6-luna",
+  "input_tokens": 533,
+  "output_tokens": 138
+}

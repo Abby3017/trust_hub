@@ -1,0 +1,16 @@
+{
+  "parsed": {
+    "tags": [
+      {
+        "tag": "handles.personal_data",
+        "attribute": "",
+        "file": "SKILL.md",
+        "line": 7,
+        "quote": "2. Keep the employee's full name next to each point so the manager can follow up."
+      }
+    ]
+  },
+  "model": "gpt-6-luna",
+  "input_tokens": 527,
+  "output_tokens": 369
+}

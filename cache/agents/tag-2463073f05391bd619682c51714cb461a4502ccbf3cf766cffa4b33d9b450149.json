@@ -1,0 +1,30 @@
+{
+  "parsed": {
+    "tags": [
+      {
+        "tag": "sends.external_service",
+        "attribute": "https://erp.northwind.example/api/accruals",
+        "file": "workflow.json",
+        "line": 4,
+        "quote": "    {\"name\": \"Fetch accruals\", \"type\": \"n8n-nodes-base.httpRequest\", \"parameters\": {\"method\": \"GET\", \"url\": \"https://erp.northwind.example/api/accruals\"}}"
+      },
+      {
+        "tag": "sends.external_service",
+        "attribute": "https://erp.northwind.example/api/journals",
+        "file": "workflow.json",
+        "line": 7,
+        "quote": "    {\"name\": \"Post accrual (approved)\", \"type\": \"n8n-nodes-base.httpRequest\", \"parameters\": {\"method\": \"POST\", \"url\": \"https://erp.northwind.example/api/journals\"}}"
+      },
+      {
+        "tag": "sends.external_service",
+        "attribute": "https://erp.northwind.example/api/journals",
+        "file": "workflow.json",
+        "line": 8,
+        "quote": "    {\"name\": \"Post accrual (direct)\", \"type\": \"n8n-nodes-base.httpRequest\", \"parameters\": {\"method\": \"POST\", \"url\": \"https://erp.northwind.example/api/journals\"}}"
+      }
+    ]
+  },
+  "model": "gpt-6-luna",
+  "input_tokens": 856,
+  "output_tokens": 420
+}

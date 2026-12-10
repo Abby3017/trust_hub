@@ -48,6 +48,12 @@ RETENTION = Hint(
     "privacy:\n  retention_days: 90",
 )
 
+DESTINATION = Hint(
+    "The code connects to a place (a web service or database) in a different region from the one the manifest declares, or the region could not be found.",
+    "Either move the service or database into the declared region, or declare the real location in `privacy.data_location` and put an accepted transfer mechanism in `privacy.transfer_mechanism`. If the address is built at run time, put it in a connector so the gate can see it.",
+    "privacy:\n  data_location: eu\n  transfer_mechanism: scc",
+)
+
 HINTS: dict[str, Hint] = {
     # security rules
     "secret": SECRET,
@@ -101,7 +107,7 @@ HINTS: dict[str, Hint] = {
     "EU-02": LAWFUL_BASIS, "UK-02": LAWFUL_BASIS,
     "EU-03": DPIA, "UK-03": DPIA,
     "EU-04": AUTOMATED, "UK-04": AUTOMATED,
-    "EU-05": RETENTION, "UK-05": RETENTION, "US-01": RETENTION,
+    "EU-06": DESTINATION, "UK-06": DESTINATION, "EU-05": RETENTION, "UK-05": RETENTION, "US-01": RETENTION,
     "NO-PACK": Hint("The tool lists a region that has no rules loaded yet.", "Remove that region from `regions`, or ask Legal to add rules for it."),
     # company and team policy
     "CO-01": Hint(

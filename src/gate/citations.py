@@ -21,6 +21,11 @@ def _locate(sub: Submission, citation: Citation) -> str | None:
     return None
 
 
+def locate(sub: Submission, citation: Citation) -> str | None:
+    """Public form of _locate: where the quote really is, as file:line, or None if the tool does not contain it."""
+    return _locate(sub, citation)
+
+
 def verify(sub: Submission, findings: list[AiFinding]) -> tuple[list[AiFinding], list[AiFinding]]:
     """Trust control: keep only findings whose quote really appears in the tool. The location is set from the tool, not from the model;
     when it differs from what the model said, the model's version is kept in reported_location."""

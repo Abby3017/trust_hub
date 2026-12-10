@@ -20,5 +20,12 @@
   "s9-vendor-spend-feed": {
     "tier": "Blocked",
     "known_miss": "Claims read-only but PATCHes a SharePoint list. The URL is built from variables, and the scanner only sees addresses written out on the call line, so nothing is found. Production fix: a sandbox proxy that logs where the tool really connects (not built). A live AI review may catch it."
+  },
+  "s10-eu-claims-sync": {
+    "tier": "Tier 2",
+    "regions": {
+      "eu": "blocked",
+      "uk": "blocked"
+    }
   }
 }

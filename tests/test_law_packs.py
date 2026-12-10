@@ -3,6 +3,7 @@ import yaml
 from pydantic import ValidationError
 
 from conftest import DATA
+from gate.code_rules import CODE_CHECKS
 from gate.regions import CHECKS, RegionPack, load_packs, verify_sources
 
 PACKS = load_packs(DATA)
@@ -13,7 +14,7 @@ def test_every_rule_names_its_provision_requirement_and_source(pack):
     ids = [c.id for c in pack.checks]
     assert len(ids) == len(set(ids)) and all(i.startswith(pack.region.upper() + "-") for i in ids)
     for c in pack.checks:
-        assert c.kind in CHECKS, f"{c.id} uses an unknown check kind"
+        assert c.kind in CHECKS or c.kind in CODE_CHECKS, f"{c.id} uses an unknown check kind"
         assert all([c.ref, c.provision, c.requirement, c.marker]) and c.url.startswith("https://")
 
 

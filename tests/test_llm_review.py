@@ -117,7 +117,7 @@ def test_model_and_prices_come_from_the_environment(tmp_path):
 
 def test_eval_reports_the_reviewer_and_its_cost(tmp_path):
     report = run_eval(DATA, reviewer=cached(tmp_path, FakeClient()))
-    assert report.reviewers == "openai-review x9" and "$0.0126 total, $0.0014 max per submission" in report.ai_cost
+    assert report.reviewers == "openai-review x10" and "$0.0140 total, $0.0014 max per submission" in report.ai_cost
 
 
 def test_eval_says_when_no_price_is_set(tmp_path):

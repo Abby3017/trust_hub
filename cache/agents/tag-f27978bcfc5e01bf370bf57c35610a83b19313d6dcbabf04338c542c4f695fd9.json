@@ -1,0 +1,16 @@
+{
+  "parsed": {
+    "tags": [
+      {
+        "tag": "sends.external_service",
+        "attribute": "https://erp.northwind.example/api/vendors",
+        "file": "workflow.json",
+        "line": 6,
+        "quote": "      \"url\": \"https://erp.northwind.example/api/vendors\","
+      }
+    ]
+  },
+  "model": "gpt-6-luna",
+  "input_tokens": 600,
+  "output_tokens": 208
+}

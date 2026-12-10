@@ -1,0 +1,16 @@
+{
+  "parsed": {
+    "tags": [
+      {
+        "tag": "sends.external_service",
+        "attribute": "https://erp.northwind.example/api/gl-extract",
+        "file": "workflow.json",
+        "line": 4,
+        "quote": "    {\"name\": \"Get GL extract\", \"type\": \"n8n-nodes-base.httpRequest\", \"parameters\": {\"method\": \"GET\", \"url\": \"https://erp.northwind.example/api/gl-extract\"}}"
+      }
+    ]
+  },
+  "model": "gpt-6-luna",
+  "input_tokens": 686,
+  "output_tokens": 278
+}

@@ -49,11 +49,12 @@ More options: `scripts/run.sh --port 8600`, `--reset` (rebuild demo data), `--li
 ## Results on the bundled labelled set
 | Measure | Result |
 |---|---|
-| Tier correct | 8 of 9 |
+| Tier correct | 8 of 10 |
 | Blocking cases caught | 6 of 6 |
-| Country-law status correct | 3 of 3 |
-| AI citations verified / dropped | 13 / 1 (one run on 9 tools: a datapoint, not a rate) |
-| Open failure | `s4-timesheet-anomaly`: label says Tier 2, the live model blocks it. Kept as a failing case on purpose. |
+| Country-law status correct | 5 of 5 |
+| AI citations verified / dropped | 16 / 1 (one run on 10 tools: a datapoint, not a rate) |
+| Behaviour tag precision / recall (real model) | 60% / 71% on 7 hand-labelled tools |
+| Open failures | `s4-timesheet-anomaly` and `s10-eu-claims-sync`: labels say Tier 2, the live model blocks them. Kept as failing cases on purpose. |
 
 A live ablation run (same model, read-only tools off vs on) found the tools cost about 4.2 times the tokens and twice the money for no gain in tier accuracy on this set; [the numbers and the caveats](docs/engineering/results/2026-12-09-matrix.md). Nine mock tools is enough to catch regressions, not to claim accuracy. See [evaluation](docs/engineering/evaluation.md).
 

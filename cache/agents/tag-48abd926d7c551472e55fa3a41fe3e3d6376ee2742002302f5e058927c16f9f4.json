@@ -1,0 +1,23 @@
+{
+  "parsed": {
+    "tags": [
+      {
+        "tag": "handles.personal_data",
+        "attribute": "",
+        "file": "main.py",
+        "line": 13,
+        "quote": "        cur.execute(\"SELECT claimant_name, amount FROM claim_summaries WHERE region = 'EU'\")"
+      },
+      {
+        "tag": "sends.external_service",
+        "attribute": "https://erp.northwind.example/api/customers",
+        "file": "main.py",
+        "line": 8,
+        "quote": "    return requests.get(\"https://erp.northwind.example/api/customers\", timeout=10).json()"
+      }
+    ]
+  },
+  "model": "gpt-6-luna",
+  "input_tokens": 580,
+  "output_tokens": 388
+}

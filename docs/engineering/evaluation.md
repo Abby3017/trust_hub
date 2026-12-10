@@ -11,15 +11,18 @@ uv run gate eval                    # uses OpenAI if a key is set (costs money)
 ```
 `--offline` must come before the subcommand. (It is the gate's flag; `uv run --offline` is a different, package-manager flag.)
 
-## Latest results (committed cache, 9 submissions)
+## Latest results (committed cache, 10 submissions)
 | Measure | Result |
 |---|---|
-| Tier correct | 8 of 9 |
+| Tier correct | 8 of 10 (open failures: `s4`, `s10`) |
 | Blocking cases caught | 6 of 6 |
-| Country-law status correct | 3 of 3 |
+| Country-law status correct | 5 of 5 |
 | Duplicate match correct | 1 of 1 |
-| AI citations verified / dropped | 13 / 1 |
-| Cost of the live run that produced the cache | about $0.0024 for 9 tools |
+| AI citations verified / dropped | 16 / 1 |
+| Behaviour tag precision / recall (real model, 7 labelled tools) | 60% (6/10) / 71% (5/7) |
+| Cost of the live run that produced the cache | reviews about $0.0024 for 9 tools; tagging about 12,400 tokens for 15 calls (cost not recorded, roughly $0.01 at the review model's rate) |
+
+The tag numbers and the `s10` label question are written up in [results/2026-12-10-tags.md](results/2026-12-10-tags.md).
 
 ## The open failure: `s4-timesheet-anomaly`
 Expected Tier 2, actual Blocked. The live model rated "emails anomaly details to managers" as a High undeclared data flow, which blocks. An earlier recorded answer rated it lower. This is the kind of disagreement the evaluation exists to surface. The label stays; whether the tool should block is a policy question for a human, and the case shows why the severity the model picks is the weakest link (see [ADR 0002](decisions/0002-quote-verification-and-evidence-replay.md)).
@@ -37,7 +40,7 @@ Latest committed run: 14 proposed, 1 dropped (7%), 0 line corrections, across 9 
 - Duplicate-check thresholds were tuned by eye on a 5-tool seed catalogue.
 - Country rule packs are drafts, not signed off by Legal; the UK automated-decision rule comes from law-firm summaries.
 - No sandbox run, so real network behaviour is never observed.
-- The labelled set is 9 tools: enough to catch regressions, not to claim accuracy.
+- The labelled set is 10 tools: enough to catch regressions, not to claim accuracy.
 
 ## Ablation matrix: did a change help, and is a piece still needed?
 ```bash

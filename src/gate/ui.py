@@ -25,7 +25,7 @@ STATUS_COLOUR = {"Approved": "green", "In review": "orange", "Blocked": "red", "
 REGION_COLOUR = {"ok": "green", "review": "orange", "blocked": "red"}
 SEVERITY_COLOUR = {"Blocker": "red", "High": "red", "Medium": "orange", "Low": "blue", "Info": "gray"}
 SAMPLE = "sample data"
-CHECK_COLOUR = {"Passed": "green", "Failed": "red", "Not run": "gray"}
+CHECK_COLOUR = {"Passed": "green", "Failed": "red", "Not verified": "orange", "Not run": "gray"}
 # One coloured dot per check, so a finding says at a glance which check raised it. Dots, not badges, so they never clash with the severity colours.
 CHECK_DOT = {"security": "🟣", "ai": "🔵", "law": "🟡", "policy": "🟤"}
 CHECK_LABEL = {"security": "Security", "ai": "AI review", "law": "Country law", "policy": "Policy"}
@@ -36,7 +36,7 @@ def _open_backend():
     """The browser demo replays cached AI answers, then the built-in ones, and never makes an AI call, so it runs anywhere with no key.
     With GATE_UI_LIVE=1 and an OPENAI_API_KEY it makes real calls instead (the review, and the compare, fix and audit agents)."""
     offline = os.environ.get("GATE_UI_LIVE") != "1"
-    return build_service(DATA, str(DB), reviewer=make_reviewer(DATA, offline=offline), agent_runner=make_runner(DATA, offline=offline))
+    return build_service(DATA, str(DB), reviewer=make_reviewer(DATA, offline=offline), agent_runner=make_runner(DATA, offline=offline), live_dns=not offline)
 
 
 @st.cache_resource
@@ -138,6 +138,21 @@ VERDICT_TEXT = {"same-job": "Same job", "partial-overlap": "Partial overlap", "d
 ACTION_TEXT = {"reuse": "Reuse it", "extend": "Extend it", "separate": "Publish separately"}
 
 
+def _code_reading_box(d) -> None:
+    """What the code was read to do. Destinations come from plain code; tags come from a model and each quotes a real line. Neither is run."""
+    if not (d.destinations or d.tags or d.unverified):
+        return
+    st.markdown("##### What the code connects to and does")
+    for x in d.destinations:
+        st.markdown(f"- `{x.host}` ({'database' if x.kind == 'db' else 'web'}) at `{x.location}`: **{x.region or 'unknown'}**. {x.how}")
+    for t in d.tags:
+        st.markdown(f"- Tag `{t.tag}`{f' [{t.attr}]' if t.attr else ''} at `{t.citation.location}`: `{t.citation.quote}` ({t.corroborated_by or 'model only'})")
+    for v in d.unverified:
+        st.markdown(f":orange-badge[Not verified] {v.region.upper()} {v.rule}: {v.message}")
+    if d.tag_coverage:
+        st.caption(f"Behaviour tags: {d.tag_coverage}. A tag can only add an obligation; it can never clear one.")
+
+
 def _compare_box(verdicts: list[SimilarVerdict]) -> None:
     """The compare agent's read of the similar tools. Advisory: it only helps the person decide."""
     st.markdown("##### AI comparison (advisory)")
@@ -185,7 +200,7 @@ def _advice_box(item: StoredSubmission, key: str) -> None:
 
 AUDIT_COLOUR = {"in-scope": "green", "warning": "orange", "out-of-scope": "red"}
 AUDIT_TEXT = {"in-scope": "In scope", "warning": "Warning", "out-of-scope": "Out of scope"}
-AGENT_TEXT = {"review": "AI review", "fix": "Fix advice"}  # the comparison is left out: it has its own advisory box (_compare_box), so the audit box does not repeat it
+AGENT_TEXT = {"review": "AI review", "fix": "Fix advice", "tag": "Behaviour tags"}  # the comparison is left out: it has its own advisory box (_compare_box), so the audit box does not repeat it
 
 
 def _audit_box(item: StoredSubmission) -> None:
@@ -259,6 +274,7 @@ def _evidence(item: StoredSubmission, mock: MockActivity, key: str, links: bool 
             st.markdown(f"{n}. {CHECK_DOT[check.key]} **{check.name}** :{CHECK_COLOUR[check.status]}-badge[{check.status}] {check.detail}")
         st.markdown("##### Findings")
         _findings(d.findings)
+        _code_reading_box(d)
         _advice_box(item, key)
         if d.similar:
             st.markdown("##### Similar tools already in the catalogue (advisory)")

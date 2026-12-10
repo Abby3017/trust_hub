@@ -38,7 +38,7 @@ def fix_answer(text="Move the key to an environment variable.", ids=("F1",)):
 
 def service_with(tmp_path, **answers):
     client = Scripted(answers)
-    service, store, audit = build_service(DATA, ":memory:", agent_runner=AgentRunner(tmp_path / "cache", "test-model", None, True, client))
+    service, store, audit = build_service(DATA, ":memory:", agent_runner=AgentRunner(tmp_path / "cache", "test-model", None, True, client), tagging=False)
     return service, store, audit, client
 
 

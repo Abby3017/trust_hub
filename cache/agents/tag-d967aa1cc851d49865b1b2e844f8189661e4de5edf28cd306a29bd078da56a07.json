@@ -1,0 +1,37 @@
+{
+  "parsed": {
+    "tags": [
+      {
+        "tag": "handles.personal_data",
+        "attribute": "",
+        "file": "main.py",
+        "line": 7,
+        "quote": "    return requests.get(\"https://hr.northwind.example/api/roster\", timeout=10).json()"
+      },
+      {
+        "tag": "handles.personal_data",
+        "attribute": "",
+        "file": "main.py",
+        "line": 11,
+        "quote": "    limits = {p[\"id\"]: p[\"contract_hours\"] * 1.5 for p in roster}"
+      },
+      {
+        "tag": "handles.personal_data",
+        "attribute": "",
+        "file": "main.py",
+        "line": 12,
+        "quote": "    return [t for t in timesheets if t[\"hours\"] > limits.get(t[\"person_id\"], 60)]"
+      },
+      {
+        "tag": "decides.about_person",
+        "attribute": "",
+        "file": "main.py",
+        "line": 12,
+        "quote": "    return [t for t in timesheets if t[\"hours\"] > limits.get(t[\"person_id\"], 60)]"
+      }
+    ]
+  },
+  "model": "gpt-6-luna",
+  "input_tokens": 623,
+  "output_tokens": 422
+}
