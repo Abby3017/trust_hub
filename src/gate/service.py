@@ -9,7 +9,10 @@ from pydantic import BaseModel
 from gate.agents.models import AgentCall, FixAdvice
 from gate.agents.advise import AdviceAgent
 from gate.agents.suite import AgentSuite
+from gate.aiact import upload as ai_act
+from gate.aiact.assess import Assessor
 from gate.ai_review import AiReview
+from gate.analyzers.data_use import model_calls, personal_tables
 from gate.audit import AuditLog
 from gate.errors import GateError, ReviewError
 from gate.llm_review import PROMPT_VERSION, TOOLS_PROMPT_VERSION, build_messages
@@ -19,7 +22,7 @@ from gate.models import Decision, Finding, LayerStat, Manifest, Severity, Simila
 from gate import tracing
 from gate.observability import bound, emit
 from gate.code_rules import CodeEvidence, corroborate, evaluate_code_rules
-from gate.overrides import overrides_from, overrides_from_tags
+from gate.overrides import overrides_from, overrides_from_tables, overrides_from_tags
 from gate.pipeline import AnalysisPipeline
 from gate.policy import Policy
 from gate.regions import RegionPack, evaluate_regions
@@ -59,7 +62,7 @@ def _number(findings: list[Finding]) -> list[Finding]:
 class GateService:
     """Submit -> analyse -> decide -> record; then a human ranks the findings and approves or rejects."""
 
-    def __init__(self, pipeline: AnalysisPipeline, rules: RuleSet, policy: Policy, packs: dict[str, RegionPack], policies: dict[str, PolicyPack], store: SubmissionStore, audit: AuditLog, similarity: SimilarityFinder, ai: AiReview | None = None, agents: AgentSuite | None = None, assumptions: Assumptions | None = None, likes: LikeStore | None = None, tagger: TaggingAgent | None = None, destinations: DestinationInspector | None = None) -> None:
+    def __init__(self, pipeline: AnalysisPipeline, rules: RuleSet, policy: Policy, packs: dict[str, RegionPack], policies: dict[str, PolicyPack], store: SubmissionStore, audit: AuditLog, similarity: SimilarityFinder, ai: AiReview | None = None, agents: AgentSuite | None = None, assumptions: Assumptions | None = None, likes: LikeStore | None = None, tagger: TaggingAgent | None = None, destinations: DestinationInspector | None = None, assessor: Assessor | None = None, tables: dict[str, str] | None = None) -> None:
         self._pipeline = pipeline
         self._rules = rules
         self._policy = policy
@@ -74,6 +77,8 @@ class GateService:
         self._likes = likes
         self._tagger = tagger
         self._destinations = destinations
+        self._assessor = assessor
+        self._tables = tables or {}
 
     def similar(self, folder: Path) -> tuple[Manifest, list[SimilarTool]]:
         """Pre-push check: what is already in the catalogue? Records nothing; the builder decides what to do."""
@@ -89,13 +94,14 @@ class GateService:
         verdicts = self._agents.compare.run(sub, self._similarity.candidates(sub, catalogue), "precheck")[0] if self._agents else []
         return sub.manifest, self._similarity.find(sub, catalogue), verdicts
 
-    def seed(self, folder: Path, reviewer: str = "seed") -> list[CheckResult]:
+    def seed(self, folder: Path, reviewer: str | None = None) -> list[CheckResult]:
         """Load a folder of tools into the catalogue, approving each one that is not blocked."""
         results = []
         for tool in sorted(p for p in folder.iterdir() if p.is_dir()):
             result = self.check(tool)
-            if result.decision.block_reason is None:
-                self.review(result.id, "approved", reviewer, "seed catalogue")
+            flagged = result.decision.ai_act and result.decision.ai_act.verdict.result != "not_high_risk"  # a person must sign that off, never the seeder
+            if result.decision.block_reason is None and not flagged:
+                self.review(result.id, "approved", reviewer or min(self._policy.people - {result.manifest.owner}), "seed catalogue")
             results.append(result)
         return results
 
@@ -144,7 +150,8 @@ class GateService:
         if self._destinations:
             self._audit.record(sid, "destinations_found", {"tool": m.name, "destinations": [{"host": d.host, "kind": d.kind, "region": d.region, "how": d.how, "location": d.location} for d in destinations]})  # hosts only: never a user name or password
         evidence = CodeEvidence(tags, destinations, tag_result.partial if tag_result else False, tag_result.coverage if tag_result else "")
-        overrides = overrides_from(verified) + overrides_from_tags(tags)  # facts the tool's own code contradicts, already quote-checked
+        calls, tables = model_calls(sub), personal_tables(sub, self._tables)  # plain text matching on the code, no model
+        overrides = overrides_from(verified) + overrides_from_tags(tags) + overrides_from_tables(tables)  # facts the tool's own code contradicts
         for override in overrides:
             self._audit.record(sid, "fact_overridden", {"tool": m.name, "field": override.field, "location": override.location, "rule": override.rule})
         with tracing.span("country-law") as step:
@@ -158,6 +165,16 @@ class GateService:
             policy = self._after_overrides(m, overrides, lambda x: evaluate_policies(x, facts, self._policies))
             step.update(output={"applied": [p.name for p in applicable(m.team, self._policies)], "rules": [f.rule for f in policy]})
         findings += law + policy
+        record, note = None, ""
+        if self._assessor:
+            run, why = ai_act.applies(m, self._assessor, tags, calls, tables)
+            note = why
+            if run:
+                with tracing.span("eu-ai-act") as step:
+                    record = ai_act.assess_tool(m, self._assessor, tags, sid)
+                    step.update(output={"result": record.verdict.result, "basis": record.verdict.basis, "source": record.source})
+                findings += ai_act.findings(record)
+            self._audit.record(sid, "ai_act", {"tool": m.name, "applies": run, "why": why, "record": record.model_dump(mode="json") if record else None})
         with tracing.span("duplicate-check") as step:
             similar = self._similarity.find(sub, self._store.catalogue())
             step.update(output=[{"name": x.name, "level": x.level, "score": x.score} for x in similar])
@@ -171,12 +188,16 @@ class GateService:
                 "regions": m.regions,
                 "similar": similar,
                 "compare": compare,
-                "ai_layer": ai.layer if ai else None,
+                "ai_layer": ai.layer if ai and review.answered else None,
                 "tags": tags,
                 "destinations": destinations,
                 "unverified": unverified,
                 "tag_coverage": tag_result.coverage if tag_result else None,
                 "policies": [p.name for p in applicable(m.team, self._policies)],
+                "ai_act": record,
+                "ai_act_note": note,
+                "model_calls": calls,
+                "personal_tables": tables,
                 "trace_id": t.trace_id,
             }
         )
@@ -279,6 +300,13 @@ class GateService:
         call = self._agents.log.latest(sid, "fix") if self._agents else None
         return AdviceAgent.from_call(call, self._store.get(sid).decision) if call else None
 
+    def _independent(self, person: str, item) -> None:
+        """Lowering a finding or approving a tool needs a person on the roster who did not build it."""
+        if person not in self._policy.people:
+            raise ReviewError(f"{person} is not in the org roster")
+        if person == item.manifest.owner:
+            raise ReviewError(f"{person} owns {item.manifest.name}, so someone else has to decide")
+
     def set_severity(self, sid: str, finding_id: str, severity: Severity, reviewer: str, reason: str) -> Decision:
         """The reviewer's call: re-rank one finding. Always logged with a reason."""
         item = self._store.get(sid)
@@ -286,6 +314,7 @@ class GateService:
             raise ReviewError(f"{sid} is already {item.status}")
         if not reason.strip():
             raise ReviewError("a reason is required to change a severity")
+        self._independent(reviewer, item)
         finding = next((f for f in item.decision.findings if f.id == finding_id), None)
         if finding is None:
             raise ReviewError(f"{sid} has no finding {finding_id}")
@@ -304,8 +333,24 @@ class GateService:
         item = self._store.get(sid)
         if item.status != "pending":
             raise ReviewError(f"{sid} is already {item.status}")
+        if outcome == "approved":
+            self._independent(reviewer, item)
+        elif reviewer not in self._policy.people:
+            raise ReviewError(f"{reviewer} is not in the org roster")
         if outcome == "approved" and (reason := item.decision.block_reason):
             raise ReviewError(f"{sid} is {reason}")
-        self._store.set_status(sid, outcome)
+        record, signed = item.decision.ai_act, None
+        if outcome == "approved" and record and record.verdict.result != "not_high_risk":
+            if not self._assessor:
+                raise ReviewError(f"{sid} was flagged by the EU AI Act check, which is switched off, so it cannot be signed off")
+            try:
+                signed = self._assessor.sign_off(record, reviewer, record.verdict.result, comment)
+            except ValueError as exc:
+                raise ReviewError(f"{sid} cannot be approved under the EU AI Act ({record.verdict.result.replace('_', ' ')}): {exc}") from exc
+        if not self._store.set_status(sid, outcome):
+            raise ReviewError(f"{sid} was decided by someone else a moment ago")
+        if signed:
+            self._store.update_decision(sid, item.decision.model_copy(update={"ai_act": signed}))
+            self._audit.record(sid, "ai_act_signed_off", {"tool": item.manifest.name, "reviewer": reviewer, "result": record.verdict.result, "reason": comment.strip()})
         self._audit.record(sid, "reviewed", {"tool": item.manifest.name, "reviewer": reviewer, "outcome": outcome, "tier": item.decision.tier.label, "comment": comment})
         tracing.score(item.decision.trace_id, "reviewer_outcome", outcome, comment=f"{reviewer}: {comment}" if comment else reviewer)

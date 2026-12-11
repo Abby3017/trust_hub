@@ -1,0 +1,20 @@
+name: cv-shortlist-helper
+type: skill
+owner: omar.k
+team: finance
+purpose: Ranks job applications for an open role so the recruiter reads the strongest CVs first.
+data_class: confidential
+personal_data: true
+llm: {used: true, endpoint_region: eu}
+regions: [eu]
+privacy:
+  data_location: eu
+  categories: [name, work_history, education]
+  lawful_basis: legitimate_interests
+  retention_days: 90
+ai_system:
+  description: The user pastes CVs and the tool ranks the job applicants from strongest to weakest.
+  users: Hiring managers
+  affected_people: Job applicants
+  decision_type: Which applicants are invited to interview
+  profiles_people: true

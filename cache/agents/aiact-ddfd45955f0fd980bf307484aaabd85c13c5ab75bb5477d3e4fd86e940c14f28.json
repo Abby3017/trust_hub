@@ -1,0 +1,22 @@
+{
+  "parsed": {
+    "facts": [
+      {
+        "name": "annex_iii_point",
+        "value": "4(a)",
+        "quote": "Ranks job applications for an open role so the recruiter reads the strongest CVs first.",
+        "confidence": "high"
+      },
+      {
+        "name": "profiles_people",
+        "value": "true",
+        "quote": "The user pastes CVs and the tool ranks the job applicants from strongest to weakest.",
+        "confidence": "high"
+      }
+    ],
+    "missing": []
+  },
+  "model": "gpt-6-luna",
+  "input_tokens": 3218,
+  "output_tokens": 250
+}

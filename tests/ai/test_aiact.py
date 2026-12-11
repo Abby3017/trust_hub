@@ -143,7 +143,7 @@ def test_only_a_known_person_with_a_reason_can_sign_off_and_only_where_needed(tm
     with pytest.raises(ValueError, match="needs a reason"):
         a.sign_off(needs, "priya.n", "prohibited", "  ")
     with pytest.raises(ValueError, match="does not need"):
-        a.sign_off(a.assess(case("cv-screening")), "priya.n", "high_risk", "x")
+        a.sign_off(a.assess(case("spam-filter")), "priya.n", "not_high_risk", "x")
 
 
 # --- the labelled set -----------------------------------------------------------------------------------------------------------------------------------

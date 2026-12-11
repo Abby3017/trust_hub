@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from gate.app import build_service
 from gate.llm_review import make_reviewer
 from gate.intake import load_submission
-from gate.models import Value, Decision, Manifest, SimilarTool, SimilarVerdict
+from gate.models import AiSystem, Value, Decision, Manifest, SimilarTool, SimilarVerdict
 from gate.service import CheckResult, GateService
 from gate.store import StoredSubmission
 from gate.value import Usage
@@ -113,6 +113,9 @@ def finding_counts(decision: Decision) -> str:
     return " · ".join(f"{n} {label}" for label, n in counts.items() if n) or "none"
 
 
+DEMO_REVIEWER = "maria.s"  # the analytics manager; decisions need a person on the roster
+
+
 def reset_demo(data_dir: Path, db_path: Path) -> dict[str, str]:
     """Delete the demo database and rebuild it: the seed catalogue approved, every sample submission checked, a few reviewed."""
     db_path.unlink(missing_ok=True)
@@ -120,9 +123,9 @@ def reset_demo(data_dir: Path, db_path: Path) -> dict[str, str]:
     service.seed(data_dir / "catalogue_seed")
     checked = {p.name: service.check(p) for p in sorted((data_dir / "submissions").iterdir()) if p.is_dir()}
     for name in DEMO_APPROVED:
-        service.review(checked[name].id, "approved", "demo.setup", "scripted demo state")
+        service.review(checked[name].id, "approved", DEMO_REVIEWER, "scripted demo state")
     for name in DEMO_REJECTED:
-        service.review(checked[name].id, "rejected", "demo.setup", "scripted demo state")
+        service.review(checked[name].id, "rejected", DEMO_REVIEWER, "scripted demo state")
     ids = {i.manifest.name: i.id for i in store.catalogue()}
     for tool, people in DEMO_LIKES.items():
         for person in people:
@@ -154,6 +157,21 @@ def with_value(files: dict[str, bytes], value: Value | None, current: Value | No
     return out
 
 
+def with_ai_system(files: dict[str, bytes], answers: AiSystem | None, current: AiSystem | None) -> dict[str, bytes]:
+    """The upload with the builder's EU AI Act answers written into its tool.yaml. Untouched when nothing changed."""
+    if answers == current:
+        return files
+    out = dict(files)
+    for name, data in files.items():
+        if Path(name).name == "tool.yaml":
+            doc = yaml.safe_load(data) or {}
+            doc.pop("ai_system", None)
+            if answers is not None:
+                doc["ai_system"] = answers.model_dump(exclude_defaults=True)
+            out[name] = yaml.safe_dump(doc, sort_keys=False).encode()
+    return out
+
+
 def preview_upload(files: dict[str, bytes]) -> Manifest:
     with _folder(files) as folder:
         return load_submission(folder).manifest
@@ -177,7 +195,7 @@ def submit_upload(service: GateService, files: dict[str, bytes]) -> CheckResult:
 
 
 def failed_checks(decision: Decision) -> str:
-    """Which of the four checks failed, for the review screens."""
+    """Which checks failed, for the review screens."""
     return ", ".join(c.name for c in decision.checks() if c.status == "Failed") or "none"
 
 

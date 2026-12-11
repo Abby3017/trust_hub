@@ -1,8 +1,9 @@
+from gate.analyzers.secrets import redact
 from gate.models import AiFinding, Citation, Submission
 
 
 def _norm(text: str) -> str:
-    return " ".join(text.split())
+    return " ".join(redact(text).split())  # a model only ever saw the redacted line
 
 
 def _locate(sub: Submission, citation: Citation) -> str | None:

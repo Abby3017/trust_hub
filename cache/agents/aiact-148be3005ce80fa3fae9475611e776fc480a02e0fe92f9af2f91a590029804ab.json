@@ -1,0 +1,24 @@
+{
+  "parsed": {
+    "facts": [
+      {
+        "name": "annex_iii_point",
+        "value": "4(b)",
+        "quote": "Flags unusual timesheet hours using the HR roster.",
+        "confidence": "low"
+      },
+      {
+        "name": "profiles_people",
+        "value": "true",
+        "quote": "Flags unusual timesheet hours using the HR roster.",
+        "confidence": "low"
+      }
+    ],
+    "missing": [
+      "decision_type"
+    ]
+  },
+  "model": "gpt-6-luna",
+  "input_tokens": 3189,
+  "output_tokens": 320
+}

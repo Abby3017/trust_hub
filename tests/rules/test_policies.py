@@ -73,13 +73,13 @@ def test_project_controls_tools_may_not_write_even_when_only_the_code_shows_it()
 def test_good_uploads_pass_all_four_checks_and_name_the_policies_used(parts):
     for name, team_policy in [("1-good-skill-omar", "Finance team policy"), ("2-good-workflow-omar", "Finance team policy"), ("4-good-typescript-david", "Project controls team policy")]:
         checks = submit_upload(parts[0], package(name)).decision.checks()
-        assert [c.status for c in checks] == ["Passed"] * 4, name
+        assert [c.status for c in checks] == ["Passed"] * 4 + ["Not applicable"], name
         assert f"Company data policy, {team_policy}" in checks[3].detail
 
 
 def test_the_bad_python_tool_fails_all_four_and_the_company_rule_comes_from_the_ai_verified_line(parts):
     d = submit_upload(parts[0], package("3-bad-python-ravi")).decision
-    assert [(c.name, c.status) for c in d.checks()] == [("Security rules", "Failed"), ("AI review", "Failed"), ("Country law", "Failed"), ("Company and team policy", "Failed")]
+    assert [(c.name, c.status) for c in d.checks()] == [("Security rules", "Failed"), ("AI review", "Failed"), ("Country law", "Failed"), ("Company and team policy", "Failed"), ("EU AI Act", "Not applicable")]
     by_rule = {f.rule: f for f in d.findings if f.check == "policy"}
     assert set(by_rule) == {"PC-01", "CO-01", "CO-02"}
     assert by_rule["CO-01"].triggered_by == "AI-verified code fact @ main.py:7" and by_rule["PC-01"].triggered_by is None
@@ -91,7 +91,7 @@ def finding(check, severity):
 
 
 def test_a_check_with_no_findings_is_still_reported_as_passed():
-    assert [(c.name, c.status) for c in Decision(ai_layer="mock-ai-review").checks()] == [("Security rules", "Passed"), ("AI review", "Passed"), ("Country law", "Passed"), ("Company and team policy", "Passed")]
+    assert [(c.name, c.status) for c in Decision(ai_layer="mock-ai-review").checks()] == [("Security rules", "Passed"), ("AI review", "Passed"), ("Country law", "Passed"), ("Company and team policy", "Passed"), ("EU AI Act", "Not run")]
 
 
 def test_failed_means_medium_or_above_and_minor_notes_still_pass():
@@ -109,7 +109,7 @@ def test_the_checks_are_in_the_audit_event(parts):
     service, _, audit = parts
     result = submit_upload(service, package("1-good-skill-omar"))
     payload = next(e for e in audit.events(result.id) if e["event"] == "checked")["payload"]
-    assert payload["checks"] == {"Security rules": "Passed", "AI review": "Passed", "Country law": "Passed", "Company and team policy": "Passed"}
+    assert payload["checks"] == {"Security rules": "Passed", "AI review": "Passed", "Country law": "Passed", "Company and team policy": "Passed", "EU AI Act": "Not applicable"}
 
 
 def test_the_cli_lists_the_four_checks_and_no_longer_says_most_severe_first(tmp_path, capsys):
@@ -135,7 +135,7 @@ def test_the_write_message_names_what_was_used_and_what_is_allowed():
 
 def test_priyas_bad_tool_passes_security_and_ai_but_the_policy_check_catches_three_breaches(parts):
     d = submit_upload(parts[0], package("5-bad-typescript-priya")).decision
-    assert [(c.name, c.status) for c in d.checks()] == [("Security rules", "Passed"), ("AI review", "Passed"), ("Country law", "Passed"), ("Company and team policy", "Failed")]
+    assert [(c.name, c.status) for c in d.checks()] == [("Security rules", "Passed"), ("AI review", "Passed"), ("Country law", "Passed"), ("Company and team policy", "Failed"), ("EU AI Act", "Not applicable")]
     assert {f.rule for f in d.findings} == {"CO-02", "FIN-01", "FIN-02"}
     assert d.tier.label == "Blocked" and d.block_reason
     assert "3 High" in d.checks()[3].detail

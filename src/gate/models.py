@@ -3,6 +3,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
 
+from gate.aiact.models import Assessment
+
 
 class Tier(IntEnum):
     TIER_0 = 0
@@ -44,18 +46,21 @@ def parse_severity(value: object) -> object:
 SeverityLevel = Annotated[Severity, BeforeValidator(parse_severity)]  # accepts "high" as well as the enum
 
 
+Lower = Annotated[str, BeforeValidator(lambda v: v.strip().lower() if isinstance(v, str) else v)]  # rule packs use lower case
+
+
 class Llm(BaseModel):
     used: bool = False
-    endpoint_region: str | None = None  # where the model runs, e.g. "eu", "us"
+    endpoint_region: Lower | None = None  # where the model runs, e.g. "eu", "us"
 
 
 class Privacy(BaseModel):
     """What the builder declares about personal data; the region rule packs check it."""
 
-    data_location: str | None = None  # where data is processed or stored
-    categories: list[str] = Field(default_factory=list)  # e.g. name, health
+    data_location: Lower | None = None  # where data is processed or stored
+    categories: list[Lower] = Field(default_factory=list)  # e.g. name, health
     lawful_basis: str | None = None
-    transfer_mechanism: str | None = None  # scc, bcr, idta, uk_addendum, adequacy
+    transfer_mechanism: Lower | None = None  # scc, bcr, idta, uk_addendum, adequacy
     automated_decision: bool = False  # decides things about people
     human_review: bool = False  # a person reviews before it takes effect
     dpia_ref: str | None = None
@@ -70,6 +75,18 @@ class Value(BaseModel):
     hours_saved_per_week: float = Field(ge=0, le=40)  # per person using it
     users: int = Field(ge=1, le=100_000)  # how many people use it
     hourly_rate_chf: float = Field(default=60, ge=50)  # their hourly cost, not a salary
+
+
+class AiSystem(BaseModel):
+    """What the EU AI Act check needs and the rest of the manifest does not say. All optional: what is missing sends the case to a person."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    description: str = ""
+    users: str = ""
+    affected_people: str = ""
+    decision_type: str = ""
+    profiles_people: bool | None = None
 
 
 class Manifest(BaseModel):
@@ -94,13 +111,14 @@ class Manifest(BaseModel):
     regions: list[str]  # required: where it will be used, e.g. eu, uk, us. The country-law packs run per region.
     privacy: Privacy = Field(default_factory=Privacy)
     value: Value | None = None  # the time the tool saves; for the value dashboard only
+    ai_system: AiSystem | None = None  # read only by the EU AI Act check
 
     @field_validator("regions")
     @classmethod
     def _at_least_one_region(cls, value: list[str]) -> list[str]:
         if not value:
             raise ValueError("declare at least one region where the tool will be used, for example regions: [uk]")
-        return value
+        return [r.strip().lower() for r in value]  # rule packs and findings use lower case
 
     @model_validator(mode="after")
     def _code_needs_language_and_entrypoint(self) -> "Manifest":
@@ -147,6 +165,7 @@ class Facts(BaseModel):
     egress: list[Ref] = Field(default_factory=list)
     secrets: list[Ref] = Field(default_factory=list)
     risky_calls: list[Ref] = Field(default_factory=list)
+    unreviewed_steps: list[Ref] = Field(default_factory=list)  # workflow steps the scanner cannot read
 
     @classmethod
     def merge(cls, parts: list["Facts"]) -> "Facts":
@@ -211,8 +230,8 @@ class PolicyRef(BaseModel):
     requirement: str
 
 
-CheckName = Literal["security", "ai", "law", "policy"]
-CHECK_TITLES: list[tuple[CheckName, str]] = [("security", "Security rules"), ("ai", "AI review"), ("law", "Country law"), ("policy", "Company and team policy")]
+CheckName = Literal["security", "ai", "law", "policy", "aiact"]
+CHECK_TITLES: list[tuple[CheckName, str]] = [("security", "Security rules"), ("ai", "AI review"), ("law", "Country law"), ("policy", "Company and team policy"), ("aiact", "EU AI Act")]
 
 
 class Finding(BaseModel):
@@ -266,11 +285,11 @@ class SimilarTool(BaseModel):
 
 
 class CheckOutcome(BaseModel):
-    """One of the four checks, always reported: passed, failed or not run."""
+    """One of the five checks, always reported, including when it did not run."""
 
     key: CheckName
     name: str
-    status: Literal["Passed", "Failed", "Not verified", "Not run"]
+    status: Literal["Passed", "Failed", "Not verified", "Not run", "Not applicable", "Needs sign-off", "No high-risk match"]
     detail: str = ""
 
 
@@ -327,15 +346,22 @@ class Decision(BaseModel):
     destinations: list[Destination] = Field(default_factory=list)  # hosts and databases the code connects to, with their regions
     unverified: list[Unverified] = Field(default_factory=list)  # obligations nothing could confirm or deny
     tag_coverage: str | None = None  # for example "3 of 3 chunks tagged"; None when tagging was off
+    ai_act: Assessment | None = None  # the EU AI Act decision record; None when the check did not apply or was off
+    ai_act_note: str = ""  # why the check ran, or why it did not apply
+    model_calls: list[Ref] = Field(default_factory=list)  # lines of code that call an AI model
+    personal_tables: list[Ref] = Field(default_factory=list)  # tables with personal data that the code queries
 
     def checks(self) -> list[CheckOutcome]:
-        """The four checks, each reported even when it found nothing. Failed means a finding of Medium or above."""
+        """The five checks, each reported even when it found nothing. Failed means a finding of Medium or above."""
         outcomes = []
         for key, name in CHECK_TITLES:
+            if key == "aiact":
+                outcomes.append(self._ai_act_check(name))
+                continue
             found = [f for f in self.findings if f.check == key]
             counts = ", ".join(f"{n} {label}" for label in ("Blocker", "High", "Medium", "Low", "Info") if (n := sum(f.severity.label == label for f in found)))
             if key == "ai" and self.ai_layer is None:
-                outcomes.append(CheckOutcome(key=key, name=name, status="Not run"))
+                outcomes.append(CheckOutcome(key=key, name=name, status="Not run", detail="no model looked at this tool"))
                 continue
             failed = any(f.severity >= Severity.MEDIUM for f in found)
             detail = counts if failed else (f"{counts} (minor)" if counts else "")
@@ -349,6 +375,15 @@ class Decision(BaseModel):
             outcomes.append(CheckOutcome(key=key, name=name, status="Failed" if failed else "Passed", detail=detail))
         return outcomes
 
+    def _ai_act_check(self, name: str) -> CheckOutcome:
+        """Never "Passed": the check finds a high-risk match or it does not, and that is all it can say."""
+        if self.ai_act is None:
+            return CheckOutcome(key="aiact", name=name, status="Not applicable" if self.ai_act_note else "Not run", detail=self.ai_act_note)
+        v = self.ai_act.verdict
+        status = {"prohibited": "Failed", "high_risk": "Needs sign-off", "needs_human": "Not verified", "not_high_risk": "No high-risk match"}[v.result]
+        detail = ", ".join(c.ref for c in self.ai_act.citations) or "; ".join(v.human_reasons)
+        return CheckOutcome(key="aiact", name=name, status=status, detail=detail)
+
     @property
     def tier(self) -> Tier:
         if any(f.blocks for f in self.findings if f.region is None):
@@ -357,7 +392,8 @@ class Decision(BaseModel):
 
     def region_status(self, region: str) -> Literal["ok", "review", "blocked"]:
         worst = max((f.severity for f in self.findings if f.region == region), default=Severity.INFO)
-        return "blocked" if worst >= BLOCKS_AT else "review" if worst >= Severity.MEDIUM else "ok"
+        undecided = region == "eu" and self.ai_act is not None and self.ai_act.verdict.result == "needs_human" and not self.ai_act.sign_off
+        return "blocked" if worst >= BLOCKS_AT else "review" if worst >= Severity.MEDIUM or undecided else "ok"
 
     def summary(self) -> str:
         """One line that cannot read as a contradiction: the tier, then where the tool can be used."""

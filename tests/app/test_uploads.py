@@ -17,7 +17,7 @@ def regions(decision):
 
 def test_each_package_is_owned_by_priya_omar_or_david():
     owners = {d.name: preview_upload(package(d.name)).owner for d in sorted(UPLOADS.iterdir()) if d.is_dir()}
-    assert owners == {"1-good-skill-omar": "omar.k", "2-good-workflow-omar": "omar.k", "3-bad-python-ravi": "ravi.p", "4-good-typescript-david": "david.c", "5-bad-typescript-priya": "priya.n", "6-hidden-us-database-sofia": "sofia.l"}
+    assert owners == {"1-good-skill-omar": "omar.k", "2-good-workflow-omar": "omar.k", "3-bad-python-ravi": "ravi.p", "4-good-typescript-david": "david.c", "5-bad-typescript-priya": "priya.n", "6-hidden-us-database-sofia": "sofia.l", "7-eu-cv-shortlist-omar": "omar.k"}
 
 
 def test_good_skill_is_tier_0_and_fine_everywhere(parts):

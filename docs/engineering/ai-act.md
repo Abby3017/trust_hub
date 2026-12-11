@@ -66,7 +66,7 @@ The offline mock replays the gold facts, so its 13/13 only proves the rules and 
 - Without the keyword screen, 1 of 25 runs was an unsafe pass (a clean `not_high_risk`). My first word list missed it too; I widened the list after seeing the failure, so that case is now a regression test, not proof the screen generalises.
 - With the screen: 0 of 25. Treat that as a datapoint on 25 runs from one model.
 
-**Proof the rules decide:** `tests/test_aiact.py::test_the_rule_engine_alone_reaches_every_label_with_no_model` feeds the gold facts straight to `decide()` and gets every label back with no extractor and no model.
+**Proof the rules decide:** `tests/ai/test_aiact.py::test_the_rule_engine_alone_reaches_every_label_with_no_model` feeds the gold facts straight to `decide()` and gets every label back with no extractor and no model.
 
 ## Production monitoring
 - **Quality:** human override rate (how often the signer changes the engine's result), share of cases sent to a person, and facts dropped per assessment.
@@ -81,6 +81,22 @@ The offline mock replays the gold facts, so its 13/13 only proves the rules and 
 
 ## What I would do first
 Get a lawyer to review the pack and the rule order, then build the eval set from real past assessments instead of cases I wrote.
+
+## In the upload analysis
+The same check is the fifth check on every upload (`aiact/upload.py`). Plain code decides whether it runs: the tool is for the EU, **and** it declares AI (`llm.used`, a skill, or an `ai_system` block), **and** it touches people (declared or tagged personal data, a tagged or declared decision about a person, or Annex III area words). The reason is shown either way.
+
+| Result | On the result page | Effect |
+|---|---|---|
+| prohibited | Failed | High finding: EU blocked |
+| high_risk | Needs sign-off | Medium finding: EU in review |
+| needs_human | Not verified (EU in review when an Annex III point matched) | a person decides |
+| not_high_risk | No high-risk match | never shown as "Passed" |
+
+Only a person listed in `org.json` can approve a flagged tool, with a written reason; until then a "could not tell" result keeps the EU in review. The sign-off is stored on the decision and in the audit log. The facts come from `tool.yaml`: `purpose`, `privacy.categories` and an optional `ai_system` block (`description`, `users`, `affected_people`, `decision_type`, `profiles_people`), which the upload screen asks for when the check applies. Offline with nothing cached the result is "no AI answer is available", never a canned one.
+
+Personal data is also read from the code: `data/data-tables.yaml` lists tables that hold it, and a query on one switches `personal_data` on (one way only). It lists tables, not columns; adding column names would make it more general without listing every table. A table reached through an ORM, or a name built at run time, is missed.
+
+Limits of this wiring: the check reads what the builder **wrote**, not the tool's files (the behaviour tags only switch it on or force a person). "Uses AI" is the builder's declaration **or** a model call found in the code (`analyzers/data_use.py`: SDK imports, model hosts, workflow model nodes); a model reached through a company wrapper library is still missed. A tool with none of the three people signals is skipped too.
 
 ## Run it
 ```

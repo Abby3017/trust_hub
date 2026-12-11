@@ -17,5 +17,12 @@
 | T11 | **Declared region differs from where the code connects** | Hosts and databases are read from the code; region from hostname, DNS plus cloud IP ranges; EU-06 and UK-06 block the region; an unknown region is Not verified | An address built at run time, a CDN or another provider is unknown; DNS shows the resolver which names were asked |
 | T12 | **Missed or invented behaviour tags** | Quote check; closed vocabulary; tags can only tighten; partial reads shown as Not verified | Measured on 7 labelled tools: precision 60%, recall 71%, so a missed tag is still a false pass |
 
+## Controls on intake and decisions
+- A submission is refused if it holds a link, a `.env` file, a file over 200 KB or an unreadable workflow.
+- Anything that looks like a secret is blanked before text is sent to a model.
+- Builder and model text is escaped before it is shown.
+- Lowering a finding or approving a tool needs a person on the roster who did not build it, and a submission can be decided only once.
+- Identity is **not** authenticated: the app trusts the person picked in the sidebar. Real use needs sign-on.
+
 ## Not covered
 Sandboxed observation of real behaviour, supply-chain risk in a tool's dependencies, authentication and authorisation (identity is a mock sidebar choice), multi-tenant isolation.

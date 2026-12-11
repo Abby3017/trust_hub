@@ -22,3 +22,6 @@ scripts/run.sh        # http://localhost:8501
 - *How often does the model cite code that is not there?* One drop out of 14 proposed findings on one live run: a single observation, not a rate. The counters exist; the next step is a larger labelled run per model.
 - *Why not give the model the whole law?* Reported accuracy is low and there is no audit trail. The design splits it: an LLM tags behaviour, rules apply the law ([ADR 0005](decisions/0005-closed-vocabulary-tags.md)).
 - *What stops the AI from clearing a violation?* Overrides only tighten, and only two fields ([ADR 0003](decisions/0003-one-way-fact-overrides.md)).
+
+## EU AI Act on upload
+As Omar (Builder), upload `demo_uploads/7-eu-cv-shortlist-omar`. The screen asks the AI Act questions (already filled from `tool.yaml`); submit. The fifth check reads **Needs sign-off**, with Annex III 4(a) and the profiling rule quoted. Approving it needs a written reason.

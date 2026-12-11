@@ -1,0 +1,19 @@
+# Tables that hold personal data. A tool that queries one of them handles personal data, whatever its tool.yaml says.
+# Tables only for now. Column names would make this more general (a person's data in a table nobody listed), without listing every table.
+# This list only ever adds an obligation: a table missing from it clears nothing. Owned by whoever owns the data catalogue.
+version: "2026-12-11"
+status: draft
+tables:
+  employees: staff records
+  hr_roster: staff records
+  hr_cases: HR case notes
+  payroll: pay records
+  salaries: pay records
+  timesheets: staff working hours
+  performance_reviews: staff appraisals
+  job_applicants: recruitment records
+  candidates: recruitment records
+  customers: client records
+  clients: client records
+  claim_summaries: claimant names and claim amounts
+  patients: health records

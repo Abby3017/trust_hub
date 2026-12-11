@@ -44,9 +44,10 @@ class SubmissionStore:
         with self._conn:
             self._conn.execute("UPDATE submissions SET decision = ? WHERE id = ?", (decision.model_dump_json(), sid))
 
-    def set_status(self, sid: str, status: Status) -> None:
+    def set_status(self, sid: str, status: Status) -> bool:
+        """Only a pending submission can be decided. False: it was no longer pending."""
         with self._conn:
-            self._conn.execute("UPDATE submissions SET status = ? WHERE id = ?", (status, sid))
+            return self._conn.execute("UPDATE submissions SET status = ? WHERE id = ? AND status = 'pending'", (status, sid)).rowcount == 1
 
     def all(self) -> list[StoredSubmission]:
         rows = self._conn.execute("SELECT * FROM submissions ORDER BY created_at, rowid").fetchall()

@@ -33,7 +33,7 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
-pythonpath = ["src"]
+pythonpath = ["src", "tests", "tests/ai", "tests/app"]  # tests share fixtures and fakes across folders
 testpaths = ["tests"]
 addopts = "-m 'not e2e'"
 markers = ["e2e: browser tests; need Chromium (uv run playwright install chromium); run with -m e2e"]

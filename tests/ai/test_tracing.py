@@ -143,7 +143,7 @@ def test_the_switch_can_turn_tracing_off_even_with_keys(langfuse, monkeypatch):
 def test_one_trace_per_submission_with_a_step_for_each_layer(langfuse, parts):
     service, _, _ = parts
     result = service.check(SUBMISSIONS / "s4-timesheet-anomaly")
-    assert langfuse.names() == ["gate.check", "analyzer:mock-gitleaks", "analyzer:mock-semgrep", "ai-review", "agent:tag", "country-law", "company-and-team-policy", "duplicate-check"]  # the mock reviewer is code, so no judge call is made
+    assert langfuse.names() == ["gate.check", "analyzer:mock-gitleaks", "analyzer:mock-semgrep", "ai-review", "agent:tag", "country-law", "company-and-team-policy", "eu-ai-act", "agent:aiact", "duplicate-check"]  # the mock reviewer is code, so no judge call is made
     assert langfuse.attributes == [{"trace_name": "gate.check", "session_id": result.id, "tags": ["analytics", "code"], "metadata": {"tool": "timesheet-anomaly", "version": "1.0"}, "user_id": "aiko.t"}]  # the owner, so traces filter by person
 
 
@@ -174,11 +174,11 @@ def test_the_ai_step_records_what_was_verified_and_what_was_dropped(langfuse, pa
 def test_a_reviewer_s_actions_become_scores_on_the_same_trace(langfuse, parts):
     service, _, _ = parts
     result = service.check(SUBMISSIONS / "s5-cost-report-emailer")
-    service.set_severity(result.id, "F1", Severity.LOW, "team.manager", "public report")
-    service.review(result.id, "approved", "team.manager", "fine")
+    service.set_severity(result.id, "F1", Severity.LOW, "maria.s", "public report")
+    service.review(result.id, "approved", "maria.s", "fine")
     assert [(s["trace_id"], s["name"]) for s in langfuse.scores] == [("trace-123", "scope_ok"), ("trace-123", "grounded"), ("trace-123", "scope_ok"), ("trace-123", "grounded"), ("trace-123", "agents_in_scope"), ("trace-123", "severity_changed"), ("trace-123", "reviewer_outcome")]
     by_name = {s["name"]: s for s in langfuse.scores}
-    assert "egress-allowlist: High -> Low by team.manager" in by_name["severity_changed"]["value"] and by_name["severity_changed"]["comment"] == "public report"
+    assert "egress-allowlist: High -> Low by maria.s" in by_name["severity_changed"]["value"] and by_name["severity_changed"]["comment"] == "public report"
     assert by_name["reviewer_outcome"]["value"] == "approved" and by_name["agents_in_scope"]["value"] == "in-scope" and by_name["scope_ok"]["value"] == 1.0
 
 
@@ -187,7 +187,7 @@ def test_a_langfuse_outage_never_blocks_a_check(langfuse, parts):
     service, store, audit = parts
     result = service.check(SUBMISSIONS / "s2-ap-vendor-sync")
     assert result.decision.tier.label == "Blocked" and "trace_id" not in checked_payload(audit, result.id)
-    service.review(result.id, "rejected", "team.manager")  # scoring with no trace id is skipped too
+    service.review(result.id, "rejected", "maria.s")  # scoring with no trace id is skipped too
 
 
 def test_an_error_inside_a_step_is_not_hidden_by_tracing(langfuse):

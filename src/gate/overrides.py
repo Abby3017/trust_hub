@@ -1,7 +1,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from gate.models import BehaviourTag, Finding, Manifest
+from gate.models import BehaviourTag, Finding, Manifest, Ref
 
 
 def _automated_decision(m: Manifest) -> Manifest:
@@ -50,3 +50,8 @@ def overrides_from_tags(tags: list[BehaviourTag]) -> list[FactOverride]:
             done.add(c[0])
             out.append(FactOverride(c[0], t.citation.location, f"tag:{t.tag}", c[1]))
     return out
+
+
+def overrides_from_tables(found: list[Ref]) -> list[FactOverride]:
+    """A query on a table listed as holding personal data. One override, from the first such table."""
+    return [FactOverride("personal_data", r.location, f"table:{r.value.split()[0]}", _personal_data) for r in found[:1]]

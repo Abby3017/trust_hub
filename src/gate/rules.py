@@ -70,6 +70,10 @@ def _risky_calls(m: Manifest, f: Facts, p: Policy) -> list[Hit]:
     return [("Runs shell commands or eval", r) for r in f.risky_calls]
 
 
+def _unreviewed_steps(m: Manifest, f: Facts, p: Policy) -> list[Hit]:
+    return [(f"Step of type {r.value} cannot be checked: a person must look at what it sends", r) for r in f.unreviewed_steps]
+
+
 def _unknown_owner(m: Manifest, f: Facts, p: Policy) -> list[Hit]:
     return [] if m.owner in p.people else [(f"Owner {m.owner} is not in the org roster", None)]
 
@@ -104,6 +108,7 @@ DEFAULT_RULES = RuleSet(
         FindingRule("risky-call", Severity.HIGH, _risky_calls),
         FindingRule("unknown-owner", Severity.HIGH, _unknown_owner),
         FindingRule("undeclared-egress", Severity.MEDIUM, _undeclared_egress),
+        FindingRule("unreviewed-step", Severity.MEDIUM, _unreviewed_steps),
     ],
     access=[
         AccessRule("declared-write", Tier.TIER_2, _declared_writes),

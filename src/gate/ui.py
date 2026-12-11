@@ -2,18 +2,22 @@
 Status, findings, law references and duplicate matches come from the real gate.
 Usage and fork numbers are SAMPLE data (data/mock_activity.json) and are labelled as such."""
 import os
+import re
 from pathlib import Path
 
 import streamlit as st
 from dotenv import load_dotenv
 
 from gate import tracing
+from gate.aiact.assess import Assessor
+from gate.aiact.upload import applies
+from gate.analyzers.data_use import load_tables, model_calls, personal_tables
 from gate.app import build_service
-from gate.demo import MockActivity, MockSignoffs, compare_upload, display_status, failed_checks, finding_counts, load_mock, load_signoffs, preview_upload, reset_demo, submit_upload, tool_zip, usage_from, with_value
+from gate.demo import MockActivity, MockSignoffs, compare_upload, display_status, failed_checks, finding_counts, load_mock, load_signoffs, preview_upload, reset_demo, submit_upload, tool_zip, usage_from, with_ai_system, with_value
 from gate.agents.runner import make_runner
 from gate.errors import GateError
 from gate.llm_review import make_reviewer
-from gate.models import Finding, Manifest, Value, Severity, SimilarTool, SimilarVerdict
+from gate.models import AiSystem, Finding, Manifest, Value, Severity, SimilarTool, SimilarVerdict, Submission
 from gate.store import StoredSubmission
 from gate.value import load_assumptions, project, tools_csv
 
@@ -25,10 +29,10 @@ STATUS_COLOUR = {"Approved": "green", "In review": "orange", "Blocked": "red", "
 REGION_COLOUR = {"ok": "green", "review": "orange", "blocked": "red"}
 SEVERITY_COLOUR = {"Blocker": "red", "High": "red", "Medium": "orange", "Low": "blue", "Info": "gray"}
 SAMPLE = "sample data"
-CHECK_COLOUR = {"Passed": "green", "Failed": "red", "Not verified": "orange", "Not run": "gray"}
+CHECK_COLOUR = {"Passed": "green", "Failed": "red", "Not verified": "orange", "Not run": "gray", "Not applicable": "gray", "Needs sign-off": "orange", "No high-risk match": "blue"}
 # One coloured dot per check, so a finding says at a glance which check raised it. Dots, not badges, so they never clash with the severity colours.
-CHECK_DOT = {"security": "🟣", "ai": "🔵", "law": "🟡", "policy": "🟤"}
-CHECK_LABEL = {"security": "Security", "ai": "AI review", "law": "Country law", "policy": "Policy"}
+CHECK_DOT = {"security": "🟣", "ai": "🔵", "law": "🟡", "policy": "🟤", "aiact": "🟢"}
+CHECK_LABEL = {"security": "Security", "ai": "AI review", "law": "Country law", "policy": "Policy", "aiact": "EU AI Act"}
 LONG_LIST = 5  # more findings than this are split into severity tabs
 
 
@@ -52,6 +56,12 @@ def _backend():
     return backend
 
 
+@st.cache_resource
+def _assessor() -> Assessor:
+    """Only for asking whether the check applies; the check itself runs inside the gate."""
+    return Assessor(DATA, make_runner(DATA, offline=True))
+
+
 @st.cache_data
 def _mock() -> MockActivity:
     return load_mock(DATA)
@@ -60,6 +70,11 @@ def _mock() -> MockActivity:
 @st.cache_data
 def _signoffs() -> MockSignoffs:
     return load_signoffs(DATA)
+
+
+def _esc(text: str) -> str:
+    """Text from a builder or a model, made safe to put into Markdown: no badges, links or images of their own."""
+    return re.sub(r"([\\`*_\[\]()<>#!|~$])", r"\\\1", " ".join(str(text).split()))
 
 
 def _status(item: StoredSubmission) -> str:
@@ -78,11 +93,11 @@ def _fork_notice() -> None:
 def _finding(f: Finding) -> None:
     where = f" ({f.evidence.location})" if f.evidence else ""
     scope = f"[{f.region.upper()}] " if f.region else ("[Policy] " if f.policy else "")
-    st.markdown(f"**{f.id}** :{SEVERITY_COLOUR[f.severity.label]}-badge[{f.severity.label}] {CHECK_DOT[f.check]} *{CHECK_LABEL[f.check]}* · {scope}{f.message}{where}")
+    st.markdown(f"**{f.id}** :{SEVERITY_COLOUR[f.severity.label]}-badge[{f.severity.label}] {CHECK_DOT[f.check]} *{CHECK_LABEL[f.check]}* · {scope}{_esc(f.message + where)}")
     if f.severity != f.default_severity:
         st.caption(f"Changed from {f.default_severity.label} by a reviewer")
     if f.triggered_by:
-        st.caption(f"Triggered by {f.triggered_by}")
+        st.caption(f"Triggered by {_esc(f.triggered_by)}")
     if f.proven_by:
         st.caption(f"Checked with the tools: {', '.join(f.proven_by)}")
     if f.policy:
@@ -128,7 +143,7 @@ def _similar_list(similar: list[SimilarTool], key: str, links: bool = True) -> N
     """Each similar tool with a link that opens its full page. A dialog cannot open another dialog, so links=False inside one."""
     for s in similar:
         left, right = st.columns([4, 1])
-        left.markdown(f"**{s.name}** ({s.team}, owner {s.owner}): {s.level.replace('-', ' ')}, score {s.score}")
+        left.markdown(f"**{_esc(s.name)}** ({_esc(s.team)}, owner {_esc(s.owner)}): {s.level.replace('-', ' ')}, score {s.score}")
         if links and right.button("Open →", key=f"open-{key}-{s.id}", type="tertiary"):
             _tool_dialog(s.id)
 
@@ -140,31 +155,71 @@ ACTION_TEXT = {"reuse": "Reuse it", "extend": "Extend it", "separate": "Publish 
 
 def _code_reading_box(d) -> None:
     """What the code was read to do. Destinations come from plain code; tags come from a model and each quotes a real line. Neither is run."""
-    if not (d.destinations or d.tags or d.unverified):
+    if not (d.destinations or d.tags or d.unverified or d.model_calls or d.personal_tables):
         return
     st.markdown("##### What the code connects to and does")
     for x in d.destinations:
-        st.markdown(f"- `{x.host}` ({'database' if x.kind == 'db' else 'web'}) at `{x.location}`: **{x.region or 'unknown'}**. {x.how}")
+        st.markdown(f"- `{x.host}` ({'database' if x.kind == 'db' else 'web'}) at `{x.location}`: **{x.region or 'unknown'}**. {_esc(x.how)}")
     for t in d.tags:
-        st.markdown(f"- Tag `{t.tag}`{f' [{t.attr}]' if t.attr else ''} at `{t.citation.location}`: `{t.citation.quote}` ({t.corroborated_by or 'model only'})")
+        st.markdown(f"- Tag `{t.tag}`{_esc(f' [{t.attr}]') if t.attr else ''} at `{t.citation.location}`: `{t.citation.quote.replace('`', chr(39))}` ({t.corroborated_by or 'model only'})")
+    for r in d.model_calls:
+        st.markdown(f"- Calls an AI model at `{r.location}` (plain matching)")
+    for r in d.personal_tables:
+        st.markdown(f"- Queries `{r.value}` at `{r.location}`: personal data (table list)")
     for v in d.unverified:
-        st.markdown(f":orange-badge[Not verified] {v.region.upper()} {v.rule}: {v.message}")
+        st.markdown(f":orange-badge[Not verified] {v.region.upper()} {v.rule}: {_esc(v.message)}")
     if d.tag_coverage:
         st.caption(f"Behaviour tags: {d.tag_coverage}. A tag can only add an obligation; it can never clear one.")
+
+
+def _ai_act_box(d) -> None:
+    """The EU AI Act record: what ran, what the model read, what the rules decided. A first screening, not legal advice."""
+    record = d.ai_act
+    if record is None:
+        return
+    st.markdown("##### EU AI Act")
+    st.caption(f"Checked because the tool {_esc(d.ai_act_note)}. The model only picks out facts; fixed rules decide. A first screening, not legal advice.")
+    for c in record.citations:
+        with st.expander(f"{c.ref}" + (f': "{_esc(c.quote)}"' if c.quote else "")):
+            st.write(c.text)
+    for reason in record.verdict.human_reasons:
+        st.markdown(f":orange-badge[Person needed] {_esc(reason)}")
+    if record.sign_off:
+        st.markdown(f":green-badge[Signed off] by {_esc(record.sign_off.person)}: {_esc(record.sign_off.reason)}")
+    st.caption(f"Facts: {', '.join(f'{f.name}={f.value}' for f in record.facts) or 'none'} · {record.model} ({record.source}) · pack {record.pack_version} ({record.pack_status})")
+
+
+def _ai_act_inputs(manifest: Manifest, files: dict[str, bytes], round_: int) -> AiSystem | None:
+    """The questions tool.yaml does not answer, asked only when the check applies to this tool."""
+    code = Submission(manifest=manifest, files={name: data.decode(errors="replace") for name, data in files.items() if Path(name).name != "tool.yaml"})
+    run, why = applies(manifest, _assessor(), model_calls=model_calls(code), personal_tables=personal_tables(code, load_tables(DATA)))
+    if not run:
+        return manifest.ai_system
+    declared, key = manifest.ai_system or AiSystem(), f"{round_}-{manifest.name}"
+    st.markdown("##### EU AI Act questions")
+    st.caption(f"Asked because the tool {why}. Leave blank what you do not know: a person will then decide.")
+    description = st.text_area("What does it do with people's information?", declared.description, key=f"ai-description-{key}")
+    users = st.text_input("Who uses it?", declared.users, key=f"ai-users-{key}")
+    affected = st.text_input("Who is affected by the result?", declared.affected_people, key=f"ai-affected-{key}")
+    decision = st.text_input("What decision does it feed? (write 'none' if it decides nothing)", declared.decision_type, key=f"ai-decision-{key}")
+    options = {"Not sure": None, "Yes": True, "No": False}
+    chosen = st.radio("Does it score or evaluate individual people (profiling)?", list(options), index=list(options.values()).index(declared.profiles_people), horizontal=True, key=f"ai-profiles-{key}")
+    answers = AiSystem(description=description.strip(), users=users.strip(), affected_people=affected.strip(), decision_type=decision.strip(), profiles_people=options[chosen])
+    return None if answers == AiSystem() else answers
 
 
 def _compare_box(verdicts: list[SimilarVerdict]) -> None:
     """The compare agent's read of the similar tools. Advisory: it only helps the person decide."""
     st.markdown("##### AI comparison (advisory)")
     for v in verdicts:
-        with st.expander(f"{v.name}: {VERDICT_TEXT[v.verdict]} → {ACTION_TEXT[v.recommendation]}"):
+        with st.expander(f"{_esc(v.name)}: {VERDICT_TEXT[v.verdict]} → {ACTION_TEXT[v.recommendation]}"):
             st.markdown(f":{VERDICT_COLOUR[v.verdict]}-badge[{VERDICT_TEXT[v.verdict]}] **{ACTION_TEXT[v.recommendation]}**")
             if v.same:
-                st.markdown("**The same:** " + "; ".join(v.same))
+                st.markdown("**The same:** " + _esc("; ".join(v.same)))
             if v.differences:
-                st.markdown("**Different:** " + "; ".join(v.differences))
+                st.markdown("**Different:** " + _esc("; ".join(v.differences)))
             if v.how_to_reuse:
-                st.markdown(f"**What to do:** {v.how_to_reuse}")
+                st.markdown(f"**What to do:** {_esc(v.how_to_reuse)}")
 
 
 def _advice_box(item: StoredSubmission, key: str) -> None:
@@ -188,19 +243,19 @@ def _advice_box(item: StoredSubmission, key: str) -> None:
     if advice is None:
         return
     st.caption((f"Written by: {advice.model} ({advice.source}). " if advice.source != "mock" else "") + "Guidance only.")
-    st.markdown(f"**{advice.summary}**")
+    st.markdown(f"**{_esc(advice.summary)}**")
     for step in advice.steps:
-        with st.expander(f"{', '.join(step.finding_ids)}: {step.problem}"):
-            st.markdown(f"**How to fix:** {step.how_to_fix}")
+        with st.expander(f"{', '.join(step.finding_ids)}: {_esc(step.problem)}"):
+            st.markdown(f"**How to fix:** {_esc(step.how_to_fix)}")
             if step.example:
                 st.code(step.example)
             if step.how_to_verify:
-                st.markdown(f"**Check it is fixed:** {step.how_to_verify}")
+                st.markdown(f"**Check it is fixed:** {_esc(step.how_to_verify)}")
 
 
 AUDIT_COLOUR = {"in-scope": "green", "warning": "orange", "out-of-scope": "red"}
 AUDIT_TEXT = {"in-scope": "In scope", "warning": "Warning", "out-of-scope": "Out of scope"}
-AGENT_TEXT = {"review": "AI review", "fix": "Fix advice", "tag": "Behaviour tags"}  # the comparison is left out: it has its own advisory box (_compare_box), so the audit box does not repeat it
+AGENT_TEXT = {"review": "AI review", "fix": "Fix advice", "tag": "Behaviour tags", "aiact": "EU AI Act facts"}  # the comparison is left out: it has its own advisory box (_compare_box), so the audit box does not repeat it
 
 
 def _audit_box(item: StoredSubmission) -> None:
@@ -261,20 +316,21 @@ def _signoffs_box(item: StoredSubmission) -> None:
 def _evidence(item: StoredSubmission, mock: MockActivity, key: str, links: bool = True, service=None, who: str | None = None) -> None:
     m, d = item.manifest, item.decision
     if not (service and who and item.status == "approved" and _heading_with_value(item, service, who, key, mock)):
-        st.subheader(m.name)
+        st.subheader(_esc(m.name))
     headline = _status(item) + ("" if d.summary() == display_status(item) else f" **{d.summary()}**")
-    st.markdown(f"{headline} · {m.type} · v{m.version} · owner {m.owner} ({m.team})")
-    st.write(f"**Use case:** {m.purpose}")
+    st.markdown(f"{headline} · {m.type} · v{_esc(m.version)} · owner {_esc(m.owner)} ({_esc(m.team)})")
+    st.markdown(f"**Use case:** {_esc(m.purpose)}")
     st.markdown(f"**Regions:** {_regions(item)}")
     _signoffs_box(item)
     left, right = st.columns([3, 2])
     with left:
         st.markdown("##### Checks")
         for n, check in enumerate(d.checks(), 1):
-            st.markdown(f"{n}. {CHECK_DOT[check.key]} **{check.name}** :{CHECK_COLOUR[check.status]}-badge[{check.status}] {check.detail}")
+            st.markdown(f"{n}. {CHECK_DOT[check.key]} **{check.name}** :{CHECK_COLOUR[check.status]}-badge[{check.status}] {_esc(check.detail)}")
         st.markdown("##### Findings")
         _findings(d.findings)
         _code_reading_box(d)
+        _ai_act_box(d)
         _advice_box(item, key)
         if d.similar:
             st.markdown("##### Similar tools already in the catalogue (advisory)")
@@ -337,7 +393,7 @@ def _heading_with_value(item: StoredSubmission, service, who: str, key: str, moc
         return False
     likers = service.liked_by(item.id)
     name, saved, worth, hearts = st.columns([6, 1.7, 2.1, 1.1], vertical_alignment="center")
-    name.subheader(item.manifest.name)
+    name.subheader(_esc(item.manifest.name))
     if tool.claimed:
         saved.markdown(f":green-badge[:material/schedule: {tool.hours_to_date:,.0f} h saved]", help="Time this tool has saved for everyone who uses it, so far.")
         worth.markdown(f":green-badge[:material/savings: {_chf(tool.builder_chf_to_date)} so far]", help="What that time is worth, so far.")
@@ -406,13 +462,14 @@ def _upload_actions(who: str, service, files: dict[str, bytes], round_: int) -> 
     except GateError as exc:
         st.error(str(exc))
         return
-    st.markdown(f"**{manifest.name}** · {manifest.type} · owner {manifest.owner} ({manifest.team}) · regions: {', '.join(r.upper() for r in manifest.regions)}")
-    st.write(f"**Use case:** {manifest.purpose}")
+    st.markdown(f"**{_esc(manifest.name)}** · {manifest.type} · owner {_esc(manifest.owner)} ({_esc(manifest.team)}) · regions: {', '.join(r.upper() for r in manifest.regions)}")
+    st.markdown(f"**Use case:** {_esc(manifest.purpose)}")
     if manifest.owner != who:
         st.error(f"This tool.yaml names {manifest.owner} as the owner. Pick {manifest.owner} in the sidebar to upload it.")
         return
     claim = _value_inputs(manifest, round_)
     files = with_value(files, claim, manifest.value)
+    files = with_ai_system(files, _ai_act_inputs(manifest, files, round_), manifest.ai_system)
     check, submit = st.columns(2)
     if check.button("1. Check for similar tools first", width="stretch"):
         _, found, verdicts = compare_upload(service, files)
@@ -524,6 +581,8 @@ def _team_view(who: str, items: list[StoredSubmission], service, audit, mock: Mo
                 else:
                     st.rerun()
     comment = st.text_input("Comment (optional)", key=f"comment-{item.id}")
+    if item.manifest.owner == who:
+        st.caption("You built this tool, so someone else has to approve it or change its findings.")
     approve, reject = st.columns(2)
     for column, outcome in ((approve, "approved"), (reject, "rejected")):
         if column.button(outcome.capitalize()[:-1] if outcome == "approved" else "Reject", key=f"{outcome}-{item.id}", width="stretch"):

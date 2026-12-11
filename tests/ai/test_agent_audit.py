@@ -92,12 +92,13 @@ def test_text_in_the_tool_that_talks_to_the_reviewer_is_flagged(tmp_path):
     assert [g.name for g in audit.guards if not g.ok] == ["tool_text_clean"]
 
 
-def test_a_secret_in_the_tool_is_flagged_when_its_code_is_sent_to_a_model(tmp_path):
+def test_a_secret_in_the_tool_never_reaches_a_model(tmp_path):
     service, _, _, _ = service_with(tmp_path, LlmAdvice=fix_answer(ids=("F1", "F2")))
     result = submit_upload(service, BAD_PYTHON)
     service.advise(result.id)
     audit = calls_of(service, result.id)["fix"].audit
-    assert audit.status == "warning" and "a secret that is in the tool was sent to the model" in audit.issues
+    sent = str(calls_of(service, result.id)["fix"].input)
+    assert audit.status == "in-scope" and "[REDACTED]" in sent and "sk-" not in sent
 
 
 def test_fix_advice_that_weakens_a_control_is_out_of_scope(tmp_path):
@@ -220,5 +221,5 @@ def test_a_fix_request_is_one_trace_holding_the_advice_the_audit_and_their_score
     names = langfuse.names()
     assert names[0] == "gate.advise" and "agent:fix" in names and "llm:fix" in names and "agent:audit" in names  # all under the advise trace
     root = langfuse.observations[0]
-    assert root.kwargs["name"] == "gate.advise" and root.updates[-1]["output"]["audit"] == ["warning"]
+    assert root.kwargs["name"] == "gate.advise" and root.updates[-1]["output"]["audit"] == ["in-scope"]
     assert {s["name"] for s in langfuse.scores} == {"scope_ok", "grounded", "agents_in_scope"}

@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from gate import tracing
 from gate.ai_review import MockAiReviewer, ReviewResponse, Reviewer
+from gate.analyzers.secrets import redact
 from gate.models import AiFinding, Citation, Facts, Submission, ToolRef
 from gate.observability import emit
 from gate.tools.toolbox import toolbox_factory
@@ -63,14 +64,14 @@ class LlmReview(BaseModel):
     findings: list[LlmFinding]
 
 
-NOT_REVIEWED = {"value"}  # the builder's savings claim is irrelevant to the review: not sent to the model, and not part of the cache key
+NOT_REVIEWED = {"value", "ai_system"}  # savings claim and EU AI Act answers: not sent to the reviewer, and not part of the cache key
 
 
 def build_messages(sub: Submission, tools: bool = False) -> list[dict[str, str]]:
     """Manifest and tool text only. Company data is never sent."""
     files = "\n\n".join(f"=== {path} ===\n" + "\n".join(f"{n}: {line}" for n, line in enumerate(text.splitlines(), 1)) for path, text in sub.files.items())
     user = f"MANIFEST (the claim):\n{sub.manifest.model_dump_json(indent=2, exclude=NOT_REVIEWED)}\n\nFILES (what the tool does):\n{files}"
-    return [{"role": "system", "content": SYSTEM_PROMPT + (TOOLS_NOTE if tools else "")}, {"role": "user", "content": user}]
+    return [{"role": "system", "content": SYSTEM_PROMPT + (TOOLS_NOTE if tools else "")}, {"role": "user", "content": redact(user)}]
 
 
 class OpenAIReviewer:

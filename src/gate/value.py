@@ -202,5 +202,5 @@ def tools_csv(report: ValueReport) -> str:
     writer = csv.DictWriter(out, fieldnames=CSV_COLUMNS, extrasaction="ignore")
     writer.writeheader()
     for t in sorted(report.tools, key=lambda x: -x.net_chf):
-        writer.writerow({k: round(v, 2) if isinstance(v, float) else v for k, v in t.model_dump().items()})
+        writer.writerow({k: round(v, 2) if isinstance(v, float) else "'" + v if isinstance(v, str) and v.startswith(("=", "+", "-", "@", "\t", "\r")) else v for k, v in t.model_dump().items()})
     return out.getvalue()

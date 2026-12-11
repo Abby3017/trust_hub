@@ -25,6 +25,7 @@ class ReviewResponse(BaseModel):
     cache_hit: bool = False
     tool_calls: list[ToolCall] = Field(default_factory=list)  # every tool the reviewer called, with what came back
     prompt_version: str = ""  # empty: the plain review prompt
+    answered: bool = True  # False: the offline stand-in has nothing for this tool, so nobody looked
 
 
 class Reviewer(Protocol):
@@ -45,7 +46,7 @@ class MockAiReviewer:
         return cls({name: [AiFinding.model_validate(f) for f in findings] for name, findings in raw.items()})
 
     def review(self, sub: Submission, facts: Facts) -> ReviewResponse:
-        return ReviewResponse(findings=self._responses.get(sub.manifest.name, []), layer="mock-ai-review")
+        return ReviewResponse(findings=self._responses.get(sub.manifest.name, []), layer="mock-ai-review", answered=sub.manifest.name in self._responses)
 
 
 class AiReviewResult(BaseModel):
@@ -61,6 +62,7 @@ class AiReviewResult(BaseModel):
     observation_id: str | None = None
     stat: LayerStat
     layer: str
+    answered: bool = True
     cached: bool
     tokens: int
     cost_usd: float | None
@@ -122,4 +124,4 @@ class AiReview:
         stat = LayerStat(layer=layer, duration_ms=round((time.perf_counter() - start) * 1000, 2), findings=len(findings))
         tokens = response.input_tokens + response.output_tokens
         emit("ai_review_done", tool=sub.manifest.name, layer=layer, model=response.model, cached=response.cache_hit, tokens=tokens, cost_usd=response.cost_usd, verified=len(verified), dropped=len(dropped), unproven=len(unproven), tool_calls=len(tool_calls), dropped_at=[f.citation.location for f in dropped], line_corrected=[f"{f.citation.reported_location} -> {f.citation.location}" for f in verified if f.citation.reported_location])
-        return AiReviewResult(findings=findings, dropped=dropped, unproven=unproven, tool_calls=tool_calls, prompt_version=response.prompt_version, corrected=sum(1 for f in verified if f.citation.reported_location), raw=list(response.findings), model=response.model, trace_id=step.trace_id, observation_id=step.observation_id, stat=stat, layer=layer, cached=response.cache_hit, tokens=tokens, cost_usd=response.cost_usd)
+        return AiReviewResult(findings=findings, dropped=dropped, unproven=unproven, tool_calls=tool_calls, prompt_version=response.prompt_version, corrected=sum(1 for f in verified if f.citation.reported_location), raw=list(response.findings), model=response.model, trace_id=step.trace_id, observation_id=step.observation_id, stat=stat, layer=layer, answered=response.answered, cached=response.cache_hit, tokens=tokens, cost_usd=response.cost_usd)

@@ -37,6 +37,9 @@ Latest committed run: 14 proposed, 1 dropped (7%), 0 line corrections, across 9 
 
 ## Known limitations
 - The secret and code scanners are regex stand-ins; they see only literal URLs written on the call line.
+- A workflow's Code node is not read inside; other unfamiliar node types are sent to a person.
+- The law checks read the manifest. Code reading can add to it (personal data, automated decisions, destinations), never remove.
+- All data is mock: people, teams, connectors, usage figures and rule packs. Nothing here is legal advice.
 - Duplicate-check thresholds were tuned by eye on a 5-tool seed catalogue.
 - Country rule packs are drafts, not signed off by Legal; the UK automated-decision rule comes from law-firm summaries.
 - No sandbox run, so real network behaviour is never observed.

@@ -9,6 +9,7 @@ from typing import Any, Literal
 from pydantic import BaseModel
 
 from gate import tracing
+from gate.analyzers.secrets import redact
 from gate.agents.log import AgentLog
 from gate.agents.models import AgentCall
 from gate.llm_review import DEFAULT_MODEL, _prices
@@ -57,6 +58,7 @@ class AgentRunner:
         model = model or self.model
         messages = [{"role": "system", "content": spec.system}, {"role": "user", "content": user}]
         key = hashlib.sha256(json.dumps([spec.name, spec.version, model, messages], sort_keys=True).encode()).hexdigest()
+        messages = [messages[0], {"role": "user", "content": redact(user)}]  # what is sent and logged; the key above stays the same, so cached answers still replay
         with tracing.span(f"agent:{spec.name}", metadata={"prompt_version": spec.version, "model": model}) as step:
             outcome = self._answer(spec, model, messages, schema, mock, self._dir / f"{spec.name}-{key}.json", step)
             step.update(output={"source": outcome.source, "model": outcome.model, "tokens": outcome.input_tokens + outcome.output_tokens})

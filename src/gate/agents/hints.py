@@ -81,6 +81,10 @@ HINTS: dict[str, Hint] = {
         "The tool runs shell commands or treats text as code, which can run anything.",
         "Replace it with the library function that does the job. Never run text from a user or a file as code.",
     ),
+    "unreviewed-step": Hint(
+        "The workflow has a step the gate cannot read, so it cannot tell where that step sends data.",
+        "Use an HTTP Request step to an approved connector if it can do the job. Otherwise tell the reviewer what the step sends and to whom.",
+    ),
     "unknown-owner": Hint(
         "The owner named in tool.yaml is not in the company roster.",
         "Put a real owner's username in tool.yaml: someone who can answer questions about the tool.",

@@ -10,6 +10,16 @@ _PATTERNS = [
 ]
 
 
+_URL_PASSWORD = re.compile(r"(?<=://)[^\s/:@\"']+:[^\s/@\"']+(?=@)")
+
+
+def redact(text: str) -> str:
+    """Blank anything that looks like a secret, keeping every line where it was. Applied to all text before it goes to a model."""
+    for p in (*_PATTERNS, _URL_PASSWORD):
+        text = p.sub("[REDACTED]", text)
+    return text
+
+
 class MockSecretScanner:
     """Stand-in for gitleaks: regex over every file. The secret itself is never stored."""
 

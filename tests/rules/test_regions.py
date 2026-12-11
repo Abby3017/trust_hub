@@ -87,13 +87,13 @@ def test_tool_blocked_in_every_region_cannot_be_approved(parts, tmp_path):
     manifest.write_text(manifest.read_text().replace("regions: [us, eu, uk]", "regions: [eu]"))
     result = service.check(folder)
     with pytest.raises(ReviewError, match="every region"):
-        service.review(result.id, "approved", "security.lead")
+        service.review(result.id, "approved", "maria.s")
 
 
 def test_tool_blocked_in_one_region_can_still_be_approved_for_the_other(parts):
     service, store, _ = parts
     result = service.check(SUBMISSIONS / "s4-timesheet-anomaly")
-    service.review(result.id, "approved", "security.lead")
+    service.review(result.id, "approved", "maria.s", "EU AI Act result reviewed")
     assert [i.manifest.name for i in store.catalogue()] == ["timesheet-anomaly"]
 
 

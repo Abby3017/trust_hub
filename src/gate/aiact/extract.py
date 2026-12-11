@@ -81,8 +81,8 @@ class MockFacts:
         return self._canned.get(case_id, LlmFacts(facts=[], missing=["purpose", "affected_people", "decision_type", "domain"]))
 
 
-def extract(runner: AgentRunner, pack: Pack, mock: MockFacts, uc: UseCase) -> tuple[AgentOutcome, list[Fact], int]:
+def extract(runner: AgentRunner, pack: Pack, mock: MockFacts, uc: UseCase, submission_id: str | None = None) -> tuple[AgentOutcome, list[Fact], int]:
     spec = AgentSpec(name="aiact", prompt_name="aiact-facts", version=PROMPT_VERSION, system=build_system(pack))
-    outcome = runner.run(spec, render(uc), LlmFacts, lambda: mock.for_case(uc.id), uc.id)
+    outcome = runner.run(spec, render(uc), LlmFacts, lambda: mock.for_case(uc.id), submission_id or uc.id)
     facts, dropped = verify(uc, outcome.parsed.facts, pack)  # type: ignore[attr-defined]
     return outcome, facts, dropped

@@ -4,7 +4,7 @@ from streamlit.testing.v1 import AppTest
 
 from conftest import DATA, ROOT
 from gate.app import build_service
-from gate.demo import display_status, finding_counts, load_mock, reset_demo
+from gate.demo import submit_upload, display_status, finding_counts, load_mock, reset_demo
 
 UI = str(ROOT / "src" / "gate" / "ui.py")
 
@@ -36,7 +36,7 @@ def test_reset_replaces_whatever_was_there(tmp_path):
     reset_demo(DATA, db)
     service, store, _ = build_service(DATA, str(db))
     pending = next(i for i in store.all() if i.manifest.name == "gl-extract-cleaner")
-    service.review(pending.id, "approved", "x")
+    service.review(pending.id, "approved", "maria.s")
     assert statuses(db)["gl-extract-cleaner"] == "Approved"
     reset_demo(DATA, db)
     assert statuses(db)["gl-extract-cleaner"] == "In review"
@@ -86,12 +86,18 @@ def test_manager_view_shows_the_team_and_a_review_queue(demo_db):
 
 
 def test_manager_approves_and_the_reset_button_restores_the_demo(demo_db):
+    reset_demo(DATA, demo_db)
+    service, _, _ = build_service(DATA, str(demo_db))
+    uploads = DATA.parent / "demo_uploads" / "2-good-workflow-omar"
+    name = submit_upload(service, {p.name: p.read_bytes() for p in uploads.iterdir()}).manifest.name
     at = AppTest.from_file(UI, default_timeout=60).run()
     at.sidebar.radio[0].set_value("Manager").run()
+    queue = at.selectbox(key="pick-queue")
+    queue.select_index(next(n for n, o in enumerate(queue.options) if o.startswith(name))).run()  # priya cannot approve her own gl-extract-cleaner
     next(b for b in at.button if b.key.startswith("approved-")).click().run()
-    assert not at.exception and statuses(demo_db)["gl-extract-cleaner"] == "Approved"
+    assert not at.exception and statuses(demo_db)[name] == "Approved"
     next(b for b in at.sidebar.button if b.label == "Reset demo data").click().run()
-    assert not at.exception and statuses(demo_db)["gl-extract-cleaner"] == "In review"
+    assert not at.exception and name not in statuses(demo_db)
 
 
 def test_a_similar_tool_has_a_link_that_opens_its_page(demo_db):

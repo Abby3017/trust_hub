@@ -83,5 +83,22 @@
         {"tool": "tables_touched", "args": "{}"}
       ]
     }
-  ]
+  ],
+  "gl-extract-cleaner": [],
+  "eu-claims-sync": [],
+  "ap-vendor-sync": [],
+  "accrual-push": [],
+  "cost-report-emailer": [],
+  "board-pack-summariser": [],
+  "vendor-spend-feed": [],
+  "board-brief-writer": [],
+  "gl-cleaner": [],
+  "sharepoint-weekly-digest": [],
+  "timesheet-hours-checker": [],
+  "vendor-payment-ageing": [],
+  "month-end-close-checklist": [],
+  "accrual-push-with-approval": [],
+  "risk-register-reader": [],
+  "journal-auto-poster": [],
+  "cv-shortlist-helper": []
 }

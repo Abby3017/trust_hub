@@ -136,6 +136,18 @@ def _print_decision(m: Manifest, d: Decision) -> None:
         print(f"Behaviour tags ({d.tag_coverage or 'tagging off'}):")
         for t in d.tags:
             print(f"  - {t.tag}{f' [{t.attr}]' if t.attr else ''} @ {t.citation.location}" + (f"  ({t.corroborated_by})" if t.corroborated_by else "  (model only)"))
+    if d.model_calls or d.personal_tables:
+        print("Read from the code by plain matching:")
+        for r in d.model_calls:
+            print(f"  - calls an AI model @ {r.location}")
+        for r in d.personal_tables:
+            print(f"  - queries {r.value} @ {r.location}")
+    if d.ai_act:
+        print(f"EU AI Act (checked because the tool {d.ai_act_note}; {d.ai_act.source}):")
+        for c in d.ai_act.citations:
+            print(f"  - {c.ref}" + (f'  because: "{c.quote}"' if c.quote else ""))
+        for r in d.ai_act.verdict.human_reasons:
+            print(f"  - person needed: {r}")
     if d.unverified:
         print("Could not be verified:")
         for u in d.unverified:
