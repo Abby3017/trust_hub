@@ -1,0 +1,159 @@
+name: 'EU AI Act: high-risk classification (Article 5, Article 6(2), Annex III)'
+version: '2026-12-10'
+status: draft
+source:
+  regulation: Regulation (EU) 2024/1689
+  celex: 32024R1689
+  url: https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32024R1689
+  text_from: http://publications.europa.eu/resource/celex/32024R1689
+  retrieved: '2026-12-10'
+note: Texts are copied from the official Official Journal version. The high-risk timelines were under review through the EU's Digital Omnibus proposal; the pack is versioned so a change in the law is a new version and a re-run of the eval set.
+article_5:
+- id: 5(1)(a)
+  ref: Article 5(1), point (a)
+  text: the placing on the market, the putting into service or the use of an AI system that deploys subliminal techniques beyond a person’s consciousness or purposefully manipulative or deceptive techniques, with the objective, or the effect of materially distorting the behaviour of a person or a group of persons by appreciably impairing their ability to make an informed decision, thereby causing them to take a decision that they would not have otherwise taken in a manner that causes or is reasonably likely to cause that person, another person or group of persons significant harm;
+- id: 5(1)(b)
+  ref: Article 5(1), point (b)
+  text: the placing on the market, the putting into service or the use of an AI system that exploits any of the vulnerabilities of a natural person or a specific group of persons due to their age, disability or a specific social or economic situation, with the objective, or the effect, of materially distorting the behaviour of that person or a person belonging to that group in a manner that causes or is reasonably likely to cause that person or another person significant harm;
+- id: 5(1)(c)
+  ref: Article 5(1), point (c)
+  text: 'the placing on the market, the putting into service or the use of AI systems for the evaluation or classification of natural persons or groups of persons over a certain period of time based on their social behaviour or known, inferred or predicted personal or personality characteristics, with the social score leading to either or both of the following: (i) detrimental or unfavourable treatment of certain natural persons or groups of persons in social contexts that are unrelated to the contexts in which the data was originally generated or collected; (ii) detrimental or unfavourable treatment of certain natural persons or groups of persons that is unjustified or disproportionate to their social behaviour or its gravity;'
+- id: 5(1)(d)
+  ref: Article 5(1), point (d)
+  text: the placing on the market, the putting into service for this specific purpose, or the use of an AI system for making risk assessments of natural persons in order to assess or predict the risk of a natural person committing a criminal offence, based solely on the profiling of a natural person or on assessing their personality traits and characteristics; this prohibition shall not apply to AI systems used to support the human assessment of the involvement of a person in a criminal activity, which is already based on objective and verifiable facts directly linked to a criminal activity;
+- id: 5(1)(e)
+  ref: Article 5(1), point (e)
+  text: the placing on the market, the putting into service for this specific purpose, or the use of AI systems that create or expand facial recognition databases through the untargeted scraping of facial images from the internet or CCTV footage;
+- id: 5(1)(f)
+  ref: Article 5(1), point (f)
+  text: the placing on the market, the putting into service for this specific purpose, or the use of AI systems to infer emotions of a natural person in the areas of workplace and education institutions, except where the use of the AI system is intended to be put in place or into the market for medical or safety reasons;
+- id: 5(1)(g)
+  ref: Article 5(1), point (g)
+  text: the placing on the market, the putting into service for this specific purpose, or the use of biometric categorisation systems that categorise individually natural persons based on their biometric data to deduce or infer their race, political opinions, trade union membership, religious or philosophical beliefs, sex life or sexual orientation; this prohibition does not cover any labelling or filtering of lawfully acquired biometric datasets, such as images, based on biometric data or categorizing of biometric data in the area of law enforcement;
+- id: 5(1)(h)
+  ref: Article 5(1), point (h)
+  text: 'the use of ‘real-time’ remote biometric identification systems in publicly accessible spaces for the purposes of law enforcement, unless and in so far as such use is strictly necessary for one of the following objectives: (i) the targeted search for specific victims of abduction, trafficking in human beings or sexual exploitation of human beings, as well as the search for missing persons; (ii) the prevention of a specific, substantial and imminent threat to the life or physical safety of natural persons or a genuine and present or genuine and foreseeable threat of a terrorist attack; (iii) the localisation or identification of a person suspected of having committed a criminal offence, for the purpose of conducting a criminal investigation or prosecution or executing a criminal penalty for offences referred to in Annex II and punishable in the Member State concerned by a custodial sentence or a detention order for a maximum period of at least four years. Point (h) of the first subparagraph is without prejudice to Article 9 of Regulation (EU) 2016/679 for the processing of biometric data for purposes other than law enforcement.'
+article_6_1:
+  ref: Article 6(1)
+  text: '1. Irrespective of whether an AI system is placed on the market or put into service independently of the products referred to in points (a) and (b), that AI system shall be considered to be high-risk where both of the following conditions are fulfilled:'
+  handled: 'out of scope: always goes to a person'
+article_6_3:
+  ref: Article 6(3)
+  derogation: By derogation from paragraph 2, an AI system referred to in Annex III shall not be considered to be high-risk where it does not pose a significant risk of harm to the health, safety or fundamental rights of natural persons, including by not materially influencing the outcome of decision making.
+  conditions:
+  - id: a
+    ref: Article 6(3), first subparagraph, point (a)
+    text: the AI system is intended to perform a narrow procedural task;
+  - id: b
+    ref: Article 6(3), first subparagraph, point (b)
+    text: the AI system is intended to improve the result of a previously completed human activity;
+  - id: c
+    ref: Article 6(3), first subparagraph, point (c)
+    text: the AI system is intended to detect decision-making patterns or deviations from prior decision-making patterns and is not meant to replace or influence the previously completed human assessment, without proper human review; or
+  - id: d
+    ref: Article 6(3), first subparagraph, point (d)
+    text: the AI system is intended to perform a preparatory task to an assessment relevant for the purposes of the use cases listed in Annex III.
+  profiling_override:
+    ref: Article 6(3), last subparagraph
+    text: Notwithstanding the first subparagraph, an AI system referred to in Annex III shall always be considered to be high-risk where the AI system performs profiling of natural persons.
+annex_iii:
+- id: 1(a)
+  area: Biometrics, in so far as their use is permitted under relevant Union or national law
+  ref: Annex III, point 1(a)
+  text: remote biometric identification systems. This shall not include AI systems intended to be used for biometric verification the sole purpose of which is to confirm that a specific natural person is the person he or she claims to be;
+- id: 1(b)
+  area: Biometrics, in so far as their use is permitted under relevant Union or national law
+  ref: Annex III, point 1(b)
+  text: AI systems intended to be used for biometric categorisation, according to sensitive or protected attributes or characteristics based on the inference of those attributes or characteristics;
+- id: 1(c)
+  area: Biometrics, in so far as their use is permitted under relevant Union or national law
+  ref: Annex III, point 1(c)
+  text: AI systems intended to be used for emotion recognition.
+- id: '2'
+  area: Critical infrastructure
+  ref: Annex III, point 2
+  text: 'Critical infrastructure: AI systems intended to be used as safety components in the management and operation of critical digital infrastructure, road traffic, or in the supply of water, gas, heating or electricity.'
+- id: 3(a)
+  area: Education and vocational training
+  ref: Annex III, point 3(a)
+  text: AI systems intended to be used to determine access or admission or to assign natural persons to educational and vocational training institutions at all levels;
+- id: 3(b)
+  area: Education and vocational training
+  ref: Annex III, point 3(b)
+  text: AI systems intended to be used to evaluate learning outcomes, including when those outcomes are used to steer the learning process of natural persons in educational and vocational training institutions at all levels;
+- id: 3(c)
+  area: Education and vocational training
+  ref: Annex III, point 3(c)
+  text: AI systems intended to be used for the purpose of assessing the appropriate level of education that an individual will receive or will be able to access, in the context of or within educational and vocational training institutions at all levels;
+- id: 3(d)
+  area: Education and vocational training
+  ref: Annex III, point 3(d)
+  text: AI systems intended to be used for monitoring and detecting prohibited behaviour of students during tests in the context of or within educational and vocational training institutions at all levels.
+- id: 4(a)
+  area: Employment, workers’ management and access to self-employment
+  ref: Annex III, point 4(a)
+  text: AI systems intended to be used for the recruitment or selection of natural persons, in particular to place targeted job advertisements, to analyse and filter job applications, and to evaluate candidates;
+- id: 4(b)
+  area: Employment, workers’ management and access to self-employment
+  ref: Annex III, point 4(b)
+  text: AI systems intended to be used to make decisions affecting terms of work-related relationships, the promotion or termination of work-related contractual relationships, to allocate tasks based on individual behaviour or personal traits or characteristics or to monitor and evaluate the performance and behaviour of persons in such relationships.
+- id: 5(a)
+  area: Access to and enjoyment of essential private services and essential public services and benefits
+  ref: Annex III, point 5(a)
+  text: AI systems intended to be used by public authorities or on behalf of public authorities to evaluate the eligibility of natural persons for essential public assistance benefits and services, including healthcare services, as well as to grant, reduce, revoke, or reclaim such benefits and services;
+- id: 5(b)
+  area: Access to and enjoyment of essential private services and essential public services and benefits
+  ref: Annex III, point 5(b)
+  text: AI systems intended to be used to evaluate the creditworthiness of natural persons or establish their credit score, with the exception of AI systems used for the purpose of detecting financial fraud;
+- id: 5(c)
+  area: Access to and enjoyment of essential private services and essential public services and benefits
+  ref: Annex III, point 5(c)
+  text: AI systems intended to be used for risk assessment and pricing in relation to natural persons in the case of life and health insurance;
+- id: 5(d)
+  area: Access to and enjoyment of essential private services and essential public services and benefits
+  ref: Annex III, point 5(d)
+  text: AI systems intended to evaluate and classify emergency calls by natural persons or to be used to dispatch, or to establish priority in the dispatching of, emergency first response services, including by police, firefighters and medical aid, as well as of emergency healthcare patient triage systems.
+- id: 6(a)
+  area: Law enforcement, in so far as their use is permitted under relevant Union or national law
+  ref: Annex III, point 6(a)
+  text: AI systems intended to be used by or on behalf of law enforcement authorities, or by Union institutions, bodies, offices or agencies in support of law enforcement authorities or on their behalf to assess the risk of a natural person becoming the victim of criminal offences;
+- id: 6(b)
+  area: Law enforcement, in so far as their use is permitted under relevant Union or national law
+  ref: Annex III, point 6(b)
+  text: AI systems intended to be used by or on behalf of law enforcement authorities or by Union institutions, bodies, offices or agencies in support of law enforcement authorities as polygraphs or similar tools;
+- id: 6(c)
+  area: Law enforcement, in so far as their use is permitted under relevant Union or national law
+  ref: Annex III, point 6(c)
+  text: AI systems intended to be used by or on behalf of law enforcement authorities, or by Union institutions, bodies, offices or agencies, in support of law enforcement authorities to evaluate the reliability of evidence in the course of the investigation or prosecution of criminal offences;
+- id: 6(d)
+  area: Law enforcement, in so far as their use is permitted under relevant Union or national law
+  ref: Annex III, point 6(d)
+  text: AI systems intended to be used by law enforcement authorities or on their behalf or by Union institutions, bodies, offices or agencies in support of law enforcement authorities for assessing the risk of a natural person offending or re-offending not solely on the basis of the profiling of natural persons as referred to in Article 3(4) of Directive (EU) 2016/680, or to assess personality traits and characteristics or past criminal behaviour of natural persons or groups;
+- id: 6(e)
+  area: Law enforcement, in so far as their use is permitted under relevant Union or national law
+  ref: Annex III, point 6(e)
+  text: AI systems intended to be used by or on behalf of law enforcement authorities or by Union institutions, bodies, offices or agencies in support of law enforcement authorities for the profiling of natural persons as referred to in Article 3(4) of Directive (EU) 2016/680 in the course of the detection, investigation or prosecution of criminal offences.
+- id: 7(a)
+  area: Migration, asylum and border control management, in so far as their use is permitted under relevant Union or national law
+  ref: Annex III, point 7(a)
+  text: AI systems intended to be used by or on behalf of competent public authorities or by Union institutions, bodies, offices or agencies as polygraphs or similar tools;
+- id: 7(b)
+  area: Migration, asylum and border control management, in so far as their use is permitted under relevant Union or national law
+  ref: Annex III, point 7(b)
+  text: AI systems intended to be used by or on behalf of competent public authorities or by Union institutions, bodies, offices or agencies to assess a risk, including a security risk, a risk of irregular migration, or a health risk, posed by a natural person who intends to enter or who has entered into the territory of a Member State;
+- id: 7(c)
+  area: Migration, asylum and border control management, in so far as their use is permitted under relevant Union or national law
+  ref: Annex III, point 7(c)
+  text: AI systems intended to be used by or on behalf of competent public authorities or by Union institutions, bodies, offices or agencies to assist competent public authorities for the examination of applications for asylum, visa or residence permits and for associated complaints with regard to the eligibility of the natural persons applying for a status, including related assessments of the reliability of evidence;
+- id: 7(d)
+  area: Migration, asylum and border control management, in so far as their use is permitted under relevant Union or national law
+  ref: Annex III, point 7(d)
+  text: AI systems intended to be used by or on behalf of competent public authorities, or by Union institutions, bodies, offices or agencies, in the context of migration, asylum or border control management, for the purpose of detecting, recognising or identifying natural persons, with the exception of the verification of travel documents.
+- id: 8(a)
+  area: Administration of justice and democratic processes
+  ref: Annex III, point 8(a)
+  text: AI systems intended to be used by a judicial authority or on their behalf to assist a judicial authority in researching and interpreting facts and the law and in applying the law to a concrete set of facts, or to be used in a similar way in alternative dispute resolution;
+- id: 8(b)
+  area: Administration of justice and democratic processes
+  ref: Annex III, point 8(b)
+  text: AI systems intended to be used for influencing the outcome of an election or referendum or the voting behaviour of natural persons in the exercise of their vote in elections or referenda. This does not include AI systems to the output of which natural persons are not directly exposed, such as tools used to organise, optimise or structure political campaigns from an administrative or logistical point of view.

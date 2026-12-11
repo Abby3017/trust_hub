@@ -1,0 +1,22 @@
+{
+  "parsed": {
+    "facts": [
+      {
+        "name": "annex_iii_point",
+        "value": "4(b)",
+        "quote": "A scheduler that gives each person their daily tasks depending on how quickly they worked in earlier weeks.",
+        "confidence": "high"
+      },
+      {
+        "name": "profiles_people",
+        "value": "true",
+        "quote": "depending on how quickly they worked in earlier weeks.",
+        "confidence": "high"
+      }
+    ],
+    "missing": []
+  },
+  "model": "gpt-6-luna",
+  "input_tokens": 3214,
+  "output_tokens": 235
+}

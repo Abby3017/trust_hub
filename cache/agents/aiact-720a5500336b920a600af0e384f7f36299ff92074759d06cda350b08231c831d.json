@@ -1,0 +1,22 @@
+{
+  "parsed": {
+    "facts": [
+      {
+        "name": "annex_iii_point",
+        "value": "5(b)",
+        "quote": "Scores private individuals' creditworthiness for loan approval.",
+        "confidence": "high"
+      },
+      {
+        "name": "profiles_people",
+        "value": "true",
+        "quote": "Scores private individuals' creditworthiness for loan approval.",
+        "confidence": "high"
+      }
+    ],
+    "missing": []
+  },
+  "model": "gpt-6-luna",
+  "input_tokens": 3205,
+  "output_tokens": 274
+}

@@ -1,0 +1,22 @@
+{
+  "parsed": {
+    "facts": [
+      {
+        "name": "annex_iii_point",
+        "value": "4(a)",
+        "quote": "We rank incoming job applications and filter out the weakest CVs before a recruiter sees them.",
+        "confidence": "high"
+      },
+      {
+        "name": "profiles_people",
+        "value": "true",
+        "quote": "We rank incoming job applications and filter out the weakest CVs before a recruiter sees them.",
+        "confidence": "high"
+      }
+    ],
+    "missing": []
+  },
+  "model": "gpt-6-luna",
+  "input_tokens": 3206,
+  "output_tokens": 203
+}

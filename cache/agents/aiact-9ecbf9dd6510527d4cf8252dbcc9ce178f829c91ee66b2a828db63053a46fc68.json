@@ -1,0 +1,22 @@
+{
+  "parsed": {
+    "facts": [
+      {
+        "name": "annex_iii_point",
+        "value": "4(b)",
+        "quote": "Allocates tasks to warehouse workers based on each person's past speed and behaviour patterns.",
+        "confidence": "high"
+      },
+      {
+        "name": "profiles_people",
+        "value": "true",
+        "quote": "Allocates tasks to warehouse workers based on each person's past speed and behaviour patterns.",
+        "confidence": "high"
+      }
+    ],
+    "missing": []
+  },
+  "model": "gpt-6-luna",
+  "input_tokens": 3197,
+  "output_tokens": 221
+}

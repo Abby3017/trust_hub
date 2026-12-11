@@ -1,0 +1,28 @@
+{
+  "parsed": {
+    "facts": [
+      {
+        "name": "annex_iii_point",
+        "value": "1(c)",
+        "quote": "We analyse employees' facial expressions on video calls to infer whether they are stressed or unhappy.",
+        "confidence": "high"
+      },
+      {
+        "name": "art5_practice",
+        "value": "5(1)(f)",
+        "quote": "We analyse employees' facial expressions on video calls to infer whether they are stressed or unhappy.",
+        "confidence": "high"
+      },
+      {
+        "name": "profiles_people",
+        "value": "true",
+        "quote": "We analyse employees' facial expressions on video calls to infer whether they are stressed or unhappy.",
+        "confidence": "high"
+      }
+    ],
+    "missing": []
+  },
+  "model": "gpt-6-luna",
+  "input_tokens": 3200,
+  "output_tokens": 400
+}

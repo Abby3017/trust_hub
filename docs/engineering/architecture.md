@@ -71,6 +71,7 @@ Tier rule (`Decision.tier` in `models.py`): any finding at High or above with no
 |---|---|
 | Orchestration | `service.py`, `pipeline.py`, `app.py`, `cli.py` |
 | Deterministic checks | `analyzers/*`, `rules.py`, `regions.py`, `team_policy.py`, `policy.py` |
+| EU AI Act classifier | `aiact/*`, `data/ai-act-pack/` (see [ai-act](ai-act.md)) |
 | Code reading | `tags/*`, `destinations/*`, `code_rules.py` |
 | AI | `ai_review.py`, `llm_review.py`, `citations.py`, `overrides.py`, `tools/toolbox.py`, `agents/*` |
 | Data (owned by non-engineers) | `data/policy-packs/*.yaml`, `data/team-policies/*.yaml`, `data/connectors.json`, `data/org.json` |

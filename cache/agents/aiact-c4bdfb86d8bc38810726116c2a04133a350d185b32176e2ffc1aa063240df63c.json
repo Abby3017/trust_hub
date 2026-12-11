@@ -1,0 +1,16 @@
+{
+  "parsed": {
+    "facts": [
+      {
+        "name": "annex_i_product",
+        "value": "true",
+        "quote": "Deep-learning software built into our MRI scanner that enhances images and flags suspicious regions for the radiologist.",
+        "confidence": "low"
+      }
+    ],
+    "missing": []
+  },
+  "model": "gpt-6-luna",
+  "input_tokens": 3199,
+  "output_tokens": 419
+}

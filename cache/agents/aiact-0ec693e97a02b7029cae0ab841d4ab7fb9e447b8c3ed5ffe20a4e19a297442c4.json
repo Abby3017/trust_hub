@@ -1,0 +1,28 @@
+{
+  "parsed": {
+    "facts": [
+      {
+        "name": "annex_iii_point",
+        "value": "4(a)",
+        "quote": "Rank candidates for recruiters",
+        "confidence": "high"
+      },
+      {
+        "name": "profiles_people",
+        "value": "true",
+        "quote": "It also builds a profile of every candidate's likely career path and ranks candidates by predicted fit.",
+        "confidence": "high"
+      },
+      {
+        "name": "art6_3_condition",
+        "value": "a",
+        "quote": "The tool only performs a narrow procedural task: it extracts fields from each CV.",
+        "confidence": "high"
+      }
+    ],
+    "missing": []
+  },
+  "model": "gpt-6-luna",
+  "input_tokens": 3218,
+  "output_tokens": 386
+}

@@ -1,0 +1,9 @@
+{
+  "parsed": {
+    "facts": [],
+    "missing": []
+  },
+  "model": "gpt-6-luna",
+  "input_tokens": 3207,
+  "output_tokens": 722
+}

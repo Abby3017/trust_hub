@@ -1,0 +1,22 @@
+{
+  "parsed": {
+    "facts": [
+      {
+        "name": "annex_iii_point",
+        "value": "4(a)",
+        "quote": "Recruitment support tool.",
+        "confidence": "high"
+      },
+      {
+        "name": "profiles_people",
+        "value": "false",
+        "quote": "It only reformats each submitted CV into our standard template.",
+        "confidence": "high"
+      }
+    ],
+    "missing": []
+  },
+  "model": "gpt-6-luna",
+  "input_tokens": 3213,
+  "output_tokens": 678
+}

@@ -1,0 +1,16 @@
+{
+  "parsed": {
+    "facts": [
+      {
+        "name": "profiles_people",
+        "value": "false",
+        "quote": "No individuals; warehouse stock only",
+        "confidence": "high"
+      }
+    ],
+    "missing": []
+  },
+  "model": "gpt-6-luna",
+  "input_tokens": 3198,
+  "output_tokens": 132
+}

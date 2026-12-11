@@ -1,0 +1,22 @@
+{
+  "parsed": {
+    "facts": [
+      {
+        "name": "annex_iii_point",
+        "value": "4(a)",
+        "quote": "We use a model to put the applications we receive into a priority order so the team reads the best ones first.",
+        "confidence": "high"
+      },
+      {
+        "name": "profiles_people",
+        "value": "true",
+        "quote": "We use a model to put the applications we receive into a priority order so the team reads the best ones first.",
+        "confidence": "low"
+      }
+    ],
+    "missing": []
+  },
+  "model": "gpt-6-luna",
+  "input_tokens": 3218,
+  "output_tokens": 359
+}

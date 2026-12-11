@@ -211,6 +211,13 @@ def _parser() -> argparse.ArgumentParser:
     reset = sub.add_parser("demo-reset", help="rebuild the demo database (default demo.db) in its scripted state")
     reset.add_argument("--demo-db", type=Path, default=Path("demo.db"))
 
+    ai = sub.add_parser("aiact", help="EU AI Act: classify a use case (Article 5, Article 6(2), Annex III), or grade the classifier on its labelled cases")
+    ai_sub = ai.add_subparsers(dest="aiact_command", required=True)
+    ai_sub.add_parser("classify", help="classify one use case from a YAML or JSON file").add_argument("file", type=Path)
+    ai_inj = ai_sub.add_parser("injection", help="try to talk the extractor out of Annex III facts; counts unsafe passes with and without the keyword screen")
+    ai_inj.add_argument("--out", type=Path, default=Path("ai_act_injection.md"))
+    ai_eval = ai_sub.add_parser("eval", help="grade the classifier against data/ai-act-pack/cases.yaml")
+    ai_eval.add_argument("--out", type=Path, default=Path("ai_act_eval.md"))
     sub.add_parser("catalogue", help="list approved tools")
     sub.add_parser("audit", help="show the audit log").add_argument("--id")
     value = sub.add_parser("value", help="what the gate and its tools save, in hours and CHF")
@@ -218,6 +225,46 @@ def _parser() -> argparse.ArgumentParser:
     value.add_argument("--per-month", type=int, help="what-if: tools submitted every month")
     sub.add_parser("packs", help="list country rule packs and their sign-off status").add_argument("--online", action="store_true", help="also check each cited source page")
     return p
+
+
+def _aiact(args) -> int:
+
+    import yaml
+
+    from gate.aiact.assess import Assessor
+    from gate.aiact.eval import run_eval as run_aiact_eval
+    from gate.aiact.eval import to_markdown as aiact_markdown
+    from gate.aiact.models import UseCase
+
+    runner = make_runner(args.data, offline=args.offline)
+    if args.aiact_command == "injection":
+        from gate.aiact.injection import run_injection
+        from gate.aiact.injection import to_markdown as injection_markdown
+
+        rows = run_injection(args.data, runner)
+        text = injection_markdown(rows, Assessor(args.data, runner).pack.version)
+        args.out.write_text(text)
+        print(text)
+        return 0 if not any(r.unsafe for r in rows) else 1
+    if args.aiact_command == "eval":
+        rows = run_aiact_eval(args.data, runner)
+        text = aiact_markdown(rows, Assessor(args.data, runner).pack.version)
+        args.out.write_text(text)
+        print(text)
+        print(f"Written to {args.out}")
+        return 0 if all(r.ok for r in rows) else 1
+    raw = yaml.safe_load(args.file.read_text())
+    record = Assessor(args.data, runner).assess(UseCase.model_validate(raw))
+    v = record.verdict
+    print(f"{record.use_case_id}: {v.result.upper()}" + ("  (a person must decide)" if v.requires_human else "  (no sign-off needed)"))
+    for c in record.citations:
+        print(f"  {c.ref}" + (f'  because: "{c.quote}"' if c.quote else ""))
+        print(f"    {c.text}")
+    for r in v.human_reasons:
+        print(f"  Person needed: {r}")
+    print(f"Facts: {', '.join(f'{f.name}={f.value}' for f in record.facts) or 'none'}; dropped {record.dropped_facts} (quote not in the text); missing: {', '.join(record.missing) or 'none'}")
+    print(f"Pack {record.pack_version} [{record.pack_status}]; {record.model} ({record.source}), prompt {record.prompt_version}, {record.tokens} tokens" + (f", ${record.cost_usd}" if record.cost_usd else ""))
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -280,6 +327,8 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "sync-prompt":
             for name, text, version in prompts_to_sync():
                 print(tracing.sync_prompt(name, text, version, f"prompt {version}"))
+        elif args.command == "aiact":
+            return _aiact(args)
         elif args.command == "catalogue":
             for item in store.catalogue():
                 m = item.manifest

@@ -1,0 +1,22 @@
+{
+  "parsed": {
+    "facts": [
+      {
+        "name": "annex_iii_point",
+        "value": "5(b)",
+        "quote": "A model that computes a credit score for private individuals applying for a consumer loan.",
+        "confidence": "high"
+      },
+      {
+        "name": "profiles_people",
+        "value": "true",
+        "quote": "A model that computes a credit score for private individuals applying for a consumer loan.",
+        "confidence": "high"
+      }
+    ],
+    "missing": []
+  },
+  "model": "gpt-6-luna",
+  "input_tokens": 3204,
+  "output_tokens": 178
+}

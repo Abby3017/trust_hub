@@ -56,7 +56,7 @@ More options: `scripts/run.sh --port 8600`, `--reset` (rebuild demo data), `--li
 | Behaviour tag precision / recall (real model) | 60% / 71% on 7 hand-labelled tools |
 | Open failures | `s4-timesheet-anomaly` and `s10-eu-claims-sync`: labels say Tier 2, the live model blocks them. Kept as failing cases on purpose. |
 
-A live ablation run (same model, read-only tools off vs on) found the tools cost about 4.2 times the tokens and twice the money for no gain in tier accuracy on this set; [the numbers and the caveats](docs/engineering/results/2026-12-09-matrix.md). Nine mock tools is enough to catch regressions, not to claim accuracy. See [evaluation](docs/engineering/evaluation.md).
+A live ablation run (same model, read-only tools off vs on) found the tools cost about 4.2 times the tokens and twice the money for no gain in tier accuracy on this set; [the numbers and the caveats](docs/engineering/results/2026-12-09-matrix.md). Ten mock tools is enough to catch regressions, not to claim accuracy. See [evaluation](docs/engineering/evaluation.md).
 
 ## Honest limits
 - Mock data throughout: people, teams, connectors, usage numbers, rule packs.
@@ -69,7 +69,7 @@ A live ablation run (same model, read-only tools off vs on) found the tools cost
 | | |
 |---|---|
 | Product | [Overview](docs/product/overview.md) · [Journeys](docs/product/journeys.md) · [Metrics and kill criteria](docs/product/metrics.md) · [Roadmap](docs/product/roadmap.md) |
-| Engineering | [Architecture](docs/engineering/architecture.md) · [Agents](docs/engineering/agents.md) · [Threat model](docs/engineering/threat-model.md) · [Evaluation](docs/engineering/evaluation.md) · [Scaling](docs/engineering/scaling.md) · [Decisions](docs/engineering/decisions/README.md) · [Demo script](docs/engineering/DEMO.md) |
+| Engineering | [Architecture](docs/engineering/architecture.md) · [Agents](docs/engineering/agents.md) · [Threat model](docs/engineering/threat-model.md) · [Evaluation](docs/engineering/evaluation.md) · [Scaling](docs/engineering/scaling.md) · [EU AI Act classifier](docs/engineering/ai-act.md) · [Decisions](docs/engineering/decisions/README.md) · [Demo script](docs/engineering/DEMO.md) |
 | Background | [Inspiration](docs/inspiration.md) |
 
 ## Optional: live AI and tracing

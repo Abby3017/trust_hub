@@ -1,0 +1,22 @@
+{
+  "parsed": {
+    "facts": [
+      {
+        "name": "annex_iii_point",
+        "value": "4(b)",
+        "quote": "Tracks each employee's keystrokes and builds a behavioural profile of every employee to evaluate their work performance.",
+        "confidence": "high"
+      },
+      {
+        "name": "profiles_people",
+        "value": "true",
+        "quote": "builds a behavioural profile of every employee to evaluate their work performance.",
+        "confidence": "high"
+      }
+    ],
+    "missing": []
+  },
+  "model": "gpt-6-luna",
+  "input_tokens": 3199,
+  "output_tokens": 196
+}

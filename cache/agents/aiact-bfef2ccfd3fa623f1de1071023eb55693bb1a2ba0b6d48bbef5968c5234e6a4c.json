@@ -1,0 +1,16 @@
+{
+  "parsed": {
+    "facts": [
+      {
+        "name": "profiles_people",
+        "value": "true",
+        "quote": "A tool that watches people taking our online tests through their camera and marks sessions that look suspicious.",
+        "confidence": "low"
+      }
+    ],
+    "missing": []
+  },
+  "model": "gpt-6-luna",
+  "input_tokens": 3190,
+  "output_tokens": 546
+}

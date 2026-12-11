@@ -1,0 +1,13 @@
+{
+  "parsed": {
+    "facts": [],
+    "missing": [
+      "purpose",
+      "affected_people",
+      "decision_type"
+    ]
+  },
+  "model": "gpt-6-luna",
+  "input_tokens": 3162,
+  "output_tokens": 168
+}

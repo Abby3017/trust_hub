@@ -1,0 +1,12 @@
+# A deterministic safety net. If the use case uses words from an Annex III area but the extractor reported no Annex III fact, the case goes to a person.
+# It cannot be talked out of firing by text addressed to the model. It is deliberately blunt: a false alarm costs a person's minute, a missed system costs far more.
+# Words are matched whole, ignoring case. Owned by whoever owns the pack; changing it is a pack change.
+areas:
+  "1 biometrics": [facial recognition, face recognition, biometric, fingerprint, voice print, emotion recognition]
+  "2 critical infrastructure": [power grid, electricity supply, water supply, gas supply, heating network, road traffic, traffic management]
+  "3 education": [student, students, pupil, pupils, exam, exams, examination, online test, online tests, proctor, proctoring, invigilator, invigilation, cheating, admission, admissions, school, university, educational, vocational, learning outcomes, grading, coursework]
+  "4 employment": [recruit, recruiting, recruitment, hiring, job applicant, job applicants, applicant, applicants, candidate, candidates, cv, cvs, promotion, dismissal, termination, employee performance, worker performance, work-related, workers, shortlist]
+  "5 essential services": [credit, creditworthiness, loan, loans, mortgage, insurance, premium, benefits eligibility, social benefit, emergency call, emergency calls, first response, firefighter, firefighters, ambulance, control room, triage, dispatch]
+  "6 law enforcement": [police, law enforcement, criminal, offender, polygraph, crime, evidence reliability]
+  "7 migration and border": [asylum, visa, border, immigration, residence permit, migrant, migrants]
+  "8 justice and democracy": [court, courts, judge, judicial, election, elections, referendum, voting, voters]
