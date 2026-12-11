@@ -1,5 +1,6 @@
 # AI Trust Hub
 
+[![CI](https://github.com/Abby3017/trust_hub/actions/workflows/ci.yml/badge.svg)](https://github.com/Abby3017/trust_hub/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.11%2B-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
@@ -31,7 +32,7 @@ flowchart LR
 Needs macOS or Linux (Windows: WSL) and [uv](https://docs.astral.sh/uv/getting-started/installation/).
 
 ```bash
-git clone <this-repo> && cd <this-repo>
+git clone https://github.com/Abby3017/trust_hub && cd trust_hub
 scripts/setup.sh      # dependencies, an .env with no keys, demo data
 scripts/run.sh        # http://localhost:8501
 ```
